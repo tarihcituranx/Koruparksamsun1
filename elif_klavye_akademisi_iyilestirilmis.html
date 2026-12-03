@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ff">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Türkçe Q ve F klavye çalışmaları, kâtiplik provası ve yazma oyunları.">
+<title>Elif Klavye Akademisi</title>
+<style>
+:root{
+ --bg:#f5f3fb;--card:#fff;--ink:#231a35;--mut:#746b87;--acc:#7656d6;--acc2:#a44fd0;
+ --ok:#138568;--bad:#cf3652;--line:#e5def1;--soft:#eee9fb;--key-h:clamp(38px,5.8vh,66px);
+ --sh:0 8px 28px rgba(41,28,70,.07);--radius:18px;color-scheme:light dark
+}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{
+ --bg:#11101a;--card:#1d1a2a;--ink:#f3efff;--mut:#b5adc8;--acc:#b49aff;--acc2:#da8be8;
+ --ok:#67dbb4;--bad:#ff718c;--line:#393248;--soft:#2b2540;--sh:0 9px 28px rgba(0,0,0,.25);color-scheme:dark
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="dark"]){
+ --bg:#11101a;--card:#1d1a2a;--ink:#f3efff;--mut:#b5adc8;--acc:#b49aff;--acc2:#da8be8;
+ --ok:#67dbb4;--bad:#ff718c;--line:#393248;--soft:#2b2540;--sh:0 9px 28px rgba(0,0,0,.25);color-scheme:dark
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
+body{margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;background:var(--bg);color:var(--ink);
+ font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+ transition:background-color .2s,color .2s}
+button,select,input{font:inherit;color:inherit}
+button{touch-action:manipulation}
+.wrap{width:100%;max-width:1700px;margin:0 auto;padding:clamp(10px,1.8vw,24px);padding-bottom:max(20px,env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+h1{font:750 clamp(22px,2.2vw,34px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.02em;margin:0}
+.quote{color:var(--mut);margin:5px 0 0;font-style:italic;font-size:clamp(12px,1vw,15px)}
+.controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.badges{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px}
+.badge{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:650;box-shadow:var(--sh)}
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 8px;margin:4px 0 10px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.tabs::-webkit-scrollbar{height:4px}.tabs::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
+.tab,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 13px;cursor:pointer;white-space:nowrap;font-size:clamp(12px,.95vw,14px);font-weight:600;transition:transform .12s,border-color .12s,background-color .12s;box-shadow:0 2px 8px rgba(20,15,35,.035)}
+.tab:hover,.btn:hover{border-color:var(--acc);transform:translateY(-1px)}
+.tab.on,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab:focus-visible,.btn:focus-visible,.k:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(12px,1.5vw,22px);margin-bottom:14px;box-shadow:var(--sh);width:100%;min-width:0}
+.opts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:var(--mut);font-size:13px}
+.opts select,.opts input{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 9px;min-height:36px;max-width:100%}
+.opts label{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.text-wrap{position:relative;width:100%;min-width:0}
+#text{position:relative;height:clamp(120px,19vh,230px);min-height:110px;overflow-y:auto;overscroll-behavior:contain;
+ font:clamp(20px,1.75vw,31px)/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+ white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;border-radius:13px;padding:clamp(10px,1.3vw,18px);
+ background:var(--bg);border:1px solid var(--line);outline:none;cursor:text;scrollbar-width:thin}
+#text span{border-radius:4px;padding:0 1px}
+#mobInput{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;background:transparent;color:transparent;caret-color:transparent;z-index:2;font-size:16px;pointer-events:auto}
+.ok{color:var(--ok)}.bad{color:#fff;background:var(--bad)}.cur{background:var(--acc);color:#fff;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 22%,transparent)}
+.live{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-weight:650;flex-wrap:wrap}
+.live-metrics{display:flex;gap:clamp(10px,1.5vw,22px);flex-wrap:wrap;align-items:center;font-size:clamp(13px,1vw,16px)}
+.live b{font-size:clamp(19px,1.6vw,25px);color:var(--acc);font-variant-numeric:tabular-nums}
+.finger-guide{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;color:var(--ink)}
+.hint{color:var(--mut);font-size:clamp(11px,.9vw,13px);margin-top:7px}
+.msg{font-size:clamp(14px,1.1vw,16px);margin:8px 0;min-height:22px;font-weight:550}
+/* Dokunmatik cihazlara özel sanal klavye */
+#kb{display:none;flex-direction:column;gap:clamp(4px,.55vw,8px);align-items:center;margin-top:clamp(12px,1.7vw,22px);user-select:none;-webkit-user-select:none;width:100%;}
+body.show-virtual #kb{display:flex}
+.row{display:flex;gap:clamp(2px,.35vw,5px);width:100%;max-width:1320px;justify-content:center}
+.k{appearance:none;-webkit-appearance:none;--h:260;flex:1;min-width:0;min-height:34px;height:var(--key-h);border-radius:clamp(6px,.7vw,11px);display:grid;place-items:center;
+ font-weight:750;font-size:clamp(11px,1.15vw,18px);line-height:1.1;border:1px solid var(--line);
+ background:hsla(var(--h),72%,58%,.16);color:var(--ink);transition:transform .07s,background .1s,border-color .1s;cursor:pointer;touch-action:manipulation;padding:0 2px}
+.k.w{flex:1.55;max-width:130px;font-size:clamp(10px,.95vw,14px);background:var(--soft)}
+.k.sp{flex:6;max-width:700px;font-size:clamp(11px,1vw,15px);letter-spacing:.08em;color:var(--mut);background:var(--soft);border-style: dashed}
+.k.next{outline:3px solid var(--acc);outline-offset:1px;background:var(--acc)!important;color:#fff!important;transform:translateY(-2px)}
+.k.hit{transform:translateY(2px);filter:brightness(.9)}
+#res{display:none;text-align:center}
+#res .big{font:750 clamp(34px,4vw,56px)/1.2 Georgia,serif;color:var(--acc);font-variant-numeric:tabular-nums}
+#game{display:none}
+canvas{width:100%;max-width:100%;height:auto;max-height:55vh;border-radius:12px;background:var(--bg);border:1px solid var(--line);display:block;touch-action:manipulation}
+.lv{display:flex;gap:5px;flex-wrap:wrap}.lv .tab{padding:5px 10px;min-height:32px;font-size:12px}
+.weak-bar{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;margin:2px;font-size:12px}
+.weak-bar i{font-style:normal;color:var(--bad);font-weight:750}
+#stats{overflow-wrap:anywhere}
+#stats .hint{margin-top:10px}
+#gameMobInput{position:fixed;left:2px;bottom:2px;width:2px;height:2px;opacity:.01;border:0;padding:0;font-size:16px;z-index:-1}
+body.app-fullscreen .wrap{max-width:none;padding-top:max(8px,env(safe-area-inset-top))}
+@media(max-width:700px){
+ .wrap{padding:10px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ .top{align-items:flex-start}.controls{width:100%}.controls .btn{flex:1 1 auto}
+ .panel{padding:12px;border-radius:14px}.tabs{margin-bottom:7px}
+ #text{height:clamp(118px,21vh,190px);font-size:clamp(19px,4.3vw,24px);line-height:1.6}
+ .live{align-items:flex-start}.finger-guide{width:100%;text-align:center}
+ .row{gap:2px}.k{height:clamp(38px,6vh,52px);border-radius:6px;font-size:clamp(10px,2.65vw,15px)}
+ .k.w{flex:1.35;font-size:clamp(9px,2.2vw,12px)}.k.sp{height:clamp(40px,6vh,54px)}
+}
+@media(max-width:380px){
+ .wrap{padding:7px}.controls{gap:5px}.controls .btn{padding:6px 8px;font-size:11px;min-height:35px}
+ .badge{padding:4px 8px;font-size:11px}.panel{padding:9px}
+ .k{font-size:10px}.k.w{font-size:9px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .wrap{padding:6px 12px}.quote,.badges,.hint{display:none}.top{margin-bottom:5px;gap:6px}
+ h1{font-size:19px}.controls .btn{min-height:31px;padding:4px 9px}
+ .panel{padding:7px 10px;margin-bottom:7px}.tabs{margin:2px 0 5px;padding-bottom:3px}
+ #text{height:clamp(65px,18vh,105px);min-height:58px;font-size:clamp(17px,2.2vw,22px);line-height:1.4;padding:5px 9px}
+ .live{margin-top:5px}.msg{margin:3px 0;min-height:17px;font-size:12px}
+ #kb{margin-top:5px;gap:3px}.row{gap:2px}.k{height:clamp(27px,7.2vh,40px);min-height:26px;font-size:clamp(10px,1.5vw,14px)}
+ .k.w{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@supports(padding:max(0px)){.wrap{padding-left:max(clamp(8px,1.8vw,24px),env(safe-area-inset-left));padding-right:max(clamp(8px,1.8vw,24px),env(safe-area-inset-right))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top">
+  <div>
+   <h1>Elif Klavye Akademisi</h1>
+   <div class="quote" id="quote"></div>
+  </div>
+  <div class="controls">
+   <button class="btn" id="btnFs" title="Tam ekran moduna geç">⛶ Tam Ekran</button>
+   <button class="btn" id="btnLayout" title="Klavye düzenini değiştir">⌨️ Türkçe Q</button>
+   <button class="btn" id="btnSound" title="Ses efektini değiştir">🎹 Ses: Piyano</button>
+  </div>
+ </div>
+
+ <div class="badges">
+  <span class="badge" id="devBadge">💻 Hazır</span>
+  <span class="badge" id="bStreak"></span>
+  <span class="badge" id="bBest"></span>
+  <span class="badge" id="bSess"></span>
+ </div>
+
+ <div class="tabs" id="tabs">
+  <button class="tab on" data-m="ders">Harf dersleri</button>
+  <button class="tab" data-m="cumle">Motivasyon cümleleri</button>
+  <button class="tab" data-m="sinav">Kâtiplik / Sınav provası</button>
+  <button class="tab" data-m="zayif">Zayıf tuşlarım</button>
+  <button class="tab" data-m="oyun">Kelime avı (oyun)</button>
+ </div>
+
+ <div class="panel" id="typeView">
+  <div class="opts" id="opts"></div>
+  <div class="text-wrap">
+   <div id="text" tabindex="0" role="textbox" aria-multiline="true" aria-label="Yazma alanı"></div>
+   <input type="text" id="mobInput" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Yazma girişi">
+  </div>
+  <div class="live">
+   <div class="live-metrics">
+    <span>Hız <b id="lWpm">0</b> WPM</span>
+    <span>Doğruluk <b id="lAcc">100</b>%</span>
+    <span id="lTime"></span>
+   </div>
+   <div class="finger-guide" id="fGuide">Parmak: Hazır</div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="hint" id="hint">Başlamak için metne dokun veya aşağıdaki tuşlara basarak yazmaya başla.</div>
+  <div id="kb"></div>
+ </div>
+
+ <div class="panel" id="res"></div>
+
+ <div class="panel" id="game">
+  <div class="opts">
+   <span>Düşen kelimeleri yere değmeden yaz. 5 canın var.</span>
+   <button class="btn pri" id="gStart">Oyunu başlat</button>
+  </div>
+  <canvas id="cv" width="840" height="320"></canvas>
+  <input type="text" id="gameMobInput" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Oyun yazma girişi">
+  <div class="msg" id="gMsg"></div>
+ </div>
+
+ <div class="panel" id="stats"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const lc=c=>c.toLocaleLowerCase('tr');
+const uc=c=>c.toLocaleUpperCase('tr');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+const STORE_KEY="elifKlavyeV7";
+const DEFAULT_DB={sess:0,best:0,streak:0,last:"",weak:{},seen:{},lvl:{Q:{},F:{}},goal:35,layout:"Q",soundMode:"piano"};
+function loadDB(){
+ try{const raw=window.localStorage.getItem(STORE_KEY);return raw?JSON.parse(raw):null;}catch(e){return null;}
+}
+const freshDB=()=>JSON.parse(JSON.stringify(DEFAULT_DB));
+let DB=loadDB()||freshDB();
+if(!DB||typeof DB!=="object")DB=freshDB();
+DB.sess=Number.isFinite(+DB.sess)?Math.max(0,+DB.sess):0;
+DB.best=Number.isFinite(+DB.best)?Math.max(0,+DB.best):0;
+DB.streak=Number.isFinite(+DB.streak)?Math.max(0,+DB.streak):0;
+DB.goal=Math.min(150,Math.max(15,Number(DB.goal)||35));
+DB.layout=DB.layout==="F"?"F":"Q";
+DB.soundMode=["piano","mech","type","marimba","off"].includes(DB.soundMode)?DB.soundMode:"piano";
+DB.weak=DB.weak&&typeof DB.weak==="object"?DB.weak:{};
+DB.seen=DB.seen&&typeof DB.seen==="object"?DB.seen:{};
+DB.lvl=DB.lvl&&typeof DB.lvl==="object"?DB.lvl:{Q:{},F:{}};
+DB.lvl.Q=DB.lvl.Q&&typeof DB.lvl.Q==="object"?DB.lvl.Q:{};
+DB.lvl.F=DB.lvl.F&&typeof DB.lvl.F==="object"?DB.lvl.F:{};
+const save=()=>{try{window.localStorage.setItem(STORE_KEY,JSON.stringify(DB));}catch(e){}};
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
+
+let audioCtx=null;
+const PIANO_NOTES=[261.63,293.66,329.63,392.00,440.00,523.25,587.33,659.25,783.99,880.00];
+let noteIdx=0;
+
+const SOUND_LABELS={
+ piano:"🎹 Piyano",
+ mech:"⌨️ Mekanik",
+ type:"📠 Daktilo",
+ marimba:"💧 Marimba",
+ off:"🔇 Sessiz"
+};
+const SOUND_ORDER=["piano","mech","type","marimba","off"];
+const THEME_ORDER=["system","light","dark"];
+let themeMode="system";
+try{themeMode=localStorage.getItem("elifKlavyeTheme")||"system";}catch(e){}
+if(!THEME_ORDER.includes(themeMode))themeMode="system";
+function applyTheme(){
+ if(themeMode==="system")delete document.documentElement.dataset.theme;
+ else document.documentElement.dataset.theme=themeMode;
+ const isDark=themeMode==="dark"||(themeMode==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=isDark?"#11101a":"#f5f3fb";
+ const label=themeMode==="system"?"Sistem":themeMode==="light"?"Açık":"Koyu";
+ $("#btnTheme").textContent="🌗 Tema: "+label;
+}
+function cycleTheme(){
+ const i=THEME_ORDER.indexOf(themeMode);themeMode=THEME_ORDER[(i+1)%THEME_ORDER.length];
+ try{localStorage.setItem("elifKlavyeTheme",themeMode);}catch(e){}
+ applyTheme();
+}
+
+
+function getAudio(){
+ try{
+  const AudioCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtor)return null;
+  if(!audioCtx)audioCtx=new AudioCtor();
+  if(audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});
+  return audioCtx;
+ }catch(e){return null;}
+}
+function unlockAudio(){getAudio();}
+function tone(ctx,freq,when,duration,shape="sine",volume=.1){
+ const osc=ctx.createOscillator(),gain=ctx.createGain();
+ osc.type=shape;osc.frequency.setValueAtTime(freq,when);
+ gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(Math.max(.001,volume),when+.012);
+ gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(gain);gain.connect(ctx.destination);osc.start(when);osc.stop(when+duration+.02);
+}
+function playTone(type,charCode=0){
+ if(DB.soundMode==="off")return;
+ const ctx=getAudio();if(!ctx)return;
+ const now=ctx.currentTime+.005;
+ try{
+  if(type==="bad"){tone(ctx,145,now,.12,"sawtooth",.075);return;}
+  if(type==="win"){
+   [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(ctx,f,now+i*.085,.31,"triangle",.065));return;
+  }
+  const idx=charCode>0?Math.abs(charCode)%PIANO_NOTES.length:(noteIdx++%PIANO_NOTES.length);
+  if(DB.soundMode==="piano"){
+   const f=PIANO_NOTES[idx];tone(ctx,f,now,.34,"triangle",.105);tone(ctx,f*2,now,.2,"sine",.026);
+  }else if(DB.soundMode==="mech"){
+   tone(ctx,300+(Math.random()*55),now,.045,"triangle",.11);
+  }else if(DB.soundMode==="type"){
+   tone(ctx,charCode===32?1320:620,now,charCode===32?.17:.035,charCode===32?"sine":"square",.065);
+  }else if(DB.soundMode==="marimba"){
+   tone(ctx,PIANO_NOTES[idx]*1.5,now,.16,"sine",.09);
+  }
+ }catch(e){}
+}
+
+const Device={
+ isTouch:false,type:"Masaüstü",hardwareKeyboard:false,showVirtual:false,initialized:false,
+ detect(){
+  const coarse=window.matchMedia?window.matchMedia("(pointer:coarse)").matches:false;
+  this.isTouch=("ontouchstart" in window)||(navigator.maxTouchPoints>0)||coarse;
+  const w=window.innerWidth,h=window.innerHeight,minDim=Math.min(w,h),orient=w>=h?"Yatay":"Dikey";
+  if(!this.isTouch&&w>=900)this.type="Masaüstü";else if(minDim>=600)this.type="Tablet";else this.type="Telefon";
+  if(!this.isTouch)this.showVirtual=false;
+  else if(!this.initialized)this.showVirtual=true;
+  this.initialized=true;
+  const icon=this.type==="Masaüstü"?"💻":(this.type==="Tablet"?"📱":"📲");
+  $("#devBadge").textContent=icon+" "+this.type+(this.type!=="Masaüstü"?" ("+orient+")":"")+(this.hardwareKeyboard?" · Harici klavye":"");
+  $("#mobInput").style.display=this.isTouch?"block":"none";
+  $("#btnVirtual").style.display=this.isTouch?"inline-flex":"none";
+  this.renderVirtual();
+ },
+ renderVirtual(){
+  document.body.classList.toggle("show-virtual",!!(this.isTouch&&this.showVirtual));
+  const b=$("#btnVirtual");if(b)b.textContent=this.showVirtual?"⌨️ Klavyeyi gizle":"⌨️ Ekran klavyesi";
+  const badge=$("#devBadge");if(badge){const base=badge.textContent.replace(" · Harici klavye","");badge.textContent=base+(this.hardwareKeyboard?" · Harici klavye":"");}
+ },
+ markHardwareKeyboard(){
+  if(this.isTouch){this.hardwareKeyboard=true;this.showVirtual=false;this.renderVirtual();}
+ },
+ toggleVirtual(){
+  if(!this.isTouch)return;
+  this.showVirtual=!this.showVirtual;
+  if(this.showVirtual)this.hardwareKeyboard=false;
+  this.renderVirtual();
+ }
+};
+function isPhysicalKeyboardEvent(e){
+ if(!e||!e.isTrusted)return false;
+ return (typeof e.key==="string"&&e.key.length===1)||e.code==="Space";
+}
+window.addEventListener("resize",()=>Device.detect(),{passive:true});
+window.addEventListener("orientationchange",()=>setTimeout(()=>Device.detect(),180));
+
+const SENT=[
+ "Her gün biraz daha akıcı yazıyorsun. Bugünkü emeğin yarın işini kolaylaştıracak.",
+ "Önce doğruluk, sonra hız. Ritmini buldukça parmakların da hızlanacak.",
+ "Zorlandığın tuşlar, gelişeceğin yerleri gösterir. Sabırla tekrar et.",
+ "Bir hata bütün çalışmanı bozmaz. Fark et, düzelt ve devam et.",
+ "Küçük ilerlemeler zamanla büyük bir beceriye dönüşür.",
+ "Bugün kendinle yarış. Dünden biraz daha iyi olman yeterli.",
+ "Her doğru vuruş, parmaklarının klavyeyi daha iyi tanımasını sağlar.",
+ "Mola vermek de çalışmanın bir parçası. Dinlen, sonra kaldığın yerden devam et.",
+ "Hızlı yazmanın sırrı acele etmek değil, düzenli ve doğru çalışmaktır.",
+ "Kendine güven. Öğrendiğin her yeni harf seni hedefine yaklaştırıyor.",
+ "Yanlışlardan korkma; hangi tuşta zorlandığını gösteren küçük ipuçlarıdır.",
+ "Bugünkü tekrarların, sınav günü daha sakin ve kontrollü olmanı sağlayacak.",
+ "Düzenli çalışmanın karşılığını alacaksın. İstikrarlı olman yeterli.",
+ "Parmaklarını doğru konumlandır, nefesini rahat tut ve ritmini koru.",
+ "Her denemede biraz daha gelişiyorsun. Bunu görmek için sonuçlarına bak.",
+ "Başarı tek bir uzun çalışmadan değil, düzenli tekrarlarla gelir.",
+ "Kendine zaman tanı. Yeni bir beceri, tekrar ettikçe kolaylaşır.",
+ "Bugün öğrendiğin küçük bir ayrıntı, yarın büyük fark yaratabilir.",
+ "Dikkatini tek bir tuşa değil, bütün satıra ve ritmine ver.",
+ "Elif, emek verdiğin bu yolda her gün biraz daha güçleniyorsun.",
+ "Önemli olan hiç hata yapmamak değil, hatalarını azaltarak ilerlemek.",
+ "Klavye artık daha tanıdık geliyor. Biraz daha pratik, biraz daha güven.",
+ "Hedefine ulaşmak için gereken şey belli: sabır, tekrar ve kendine güven.",
+ "Bugün de kendin için güzel bir adım attın. Bununla gurur duy.",
+ "Sakin kal, doğru tuşa bas ve akışını bozma. Gerisi zamanla gelecek.",
+ "Düzenli çalıştığında gelişimini sen de fark edeceksin. Devam et!",
+ "Her tuş vuruşunu bilinçli yap. Doğru alışkanlıklar kalıcı olur.",
+ "Elif, başarın için gösterdiğin çaba gerçekten değerli. Kendine inan."
+];
+
+const MOTI=["elif","azim","başarı","hedef","cesur","güçlü","parlak","yıldız","zeki","umut","emek","gurur","şampiyon","sabır","hayal","zafer","enerji","kararlı","harika","mükemmel","çalışkan","yetenek"];
+const QUOTES=["Bugünkü hedef: dünden biraz daha iyi olmak.","Her tuş vuruşu doğru alışkanlığa atılan bir adım.","Önce doğruluk, sonra hız. Ritmini bul ve devam et.","Küçük adımlar, düzenli tekrarlarla büyük ilerlemeye dönüşür.","Kendine güven; emek verdikçe gelişiyorsun."];
+const MSG={
+ great:["Harika bir tur! Hem hızın hem doğruluğun çok iyi.","Çok başarılısın. Bu düzenli ve kontrollü yazımı koru!","Eline sağlık! Parmakların klavyeye giderek daha iyi alışıyor."],
+ good:["Güzel gidiyorsun. Birkaç tekrar daha ve çok daha akıcı olacak.","İyi bir çalışma oldu. Doğruluğunu koruyarak hızını artırabilirsin.","Gelişimin belli oluyor. Aynı tempoyla devam et!"],
+ ok:["Sorun değil. Biraz yavaşla, doğru tuşlara ve parmak konumuna odaklan.","Hata yapmak öğrenmenin doğal bir parçası. Sakin ol ve devam et.","Önce doğru yazmayı hedefle; hız zamanla kendiliğinden artacak."]
+};
+const WORDS=("ev el ak al at ay ağ baş ben bir bu çok dal dağ dil diş dost eş fal gül göl göz han ısı iş kal kar kas kız kol kul lale masa mavi mor nar ney ses sal sağ saf şal şey su taş tel ten tuz uzak yol yaz yıl yüz zil zor ada araba arka ayak bahar balık baba bilgi bulut çiçek çalış deniz dünya ekmek eğitim fikir güzel gönül hayat hafta ışık işte kalem kitap kalp kuş kedi kapı kelime komşu limon mutlu müzik nehir ocak okul önce özgür ödül para pazar renk saat sabah sevgi sınıf söz şehir şarkı tatlı telefon toprak umut vakit yarın yıldız yaprak yemek yürek zaman zeytin dikkat doğru hızlı sakin parmak klavye harf cümle satır sayfa metin tuş deneme sınav başarı çalışma bilgisayar öğrenci öğretmen arkadaş gökyüzü sonbahar akşam kahve gülümse devam hedef adalet kanun belge dosya dilekçe karar tutanak zabıt mahkeme").split(" ").concat(MOTI);
+const VOW="aeıioöuü";
+
+const LAYOUTS={
+ Q:{
+  name:"Türkçe Q",
+  home:"A S D F - J K L Ş",
+  levels:["asdfjklş","gh","i","eo","ur","tn","mı","yb","cçz","pv","üöğ","wqx"],
+  rows:[
+   ["qwertyuıopğü",[0,1,2,3,3,4,4,5,6,7,7,7],0],
+   ["asdfghjklşi,",[0,1,2,3,3,4,4,5,6,7,7,7],10],
+   ["zxcvbnmöç.",[0,1,2,3,3,4,4,5,6,7],0]
+  ]
+ },
+ F:{
+  name:"Türkçe F",
+  home:"U İ E A - K M L Y",
+  levels:["uieakmly","üt","ş","oö","rd","nç","zı","sg","pb","cğ","hv","fjwxq"],
+  rows:[
+   ["fgğıodrnhpqw",[0,1,2,3,3,4,4,5,6,7,7,7],0],
+   ["uieaütkmlyşx",[0,1,2,3,3,4,4,5,6,7,7,7],10],
+   ["jövcçzsb.,",[0,1,2,3,3,4,4,5,6,7],0]
+  ]
+ }
+};
+
+const FINGER_NAMES=[
+ "Sol Serçe Parmağı",
+ "Sol Yüzük Parmağı",
+ "Sol Orta Parmağı",
+ "Sol İşaret Parmağı",
+ "Sağ İşaret Parmağı",
+ "Sağ Orta Parmağı",
+ "Sağ Yüzük Parmağı",
+ "Sağ Serçe Parmağı",
+ "Başparmak (Boşluk)"
+];
+
+const allow=l=>LAYOUTS[DB.layout].levels.slice(0,l+1).join("");
+
+function touchStreak(){
+ const t=today();if(DB.last===t)return;
+ const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
+ const y=[yesterday.getFullYear(),String(yesterday.getMonth()+1).padStart(2,"0"),String(yesterday.getDate()).padStart(2,"0")].join("-");
+ DB.streak=DB.last===y?DB.streak+1:1;DB.last=t;
+}
+
+function weakList(){
+ return Object.keys(DB.seen)
+  .filter(k=>DB.seen[k]>=5)
+  .map(k=>[k,Math.round(((DB.weak[k]||0)/DB.seen[k])*100)])
+  .filter(x=>x[1]>=8)
+  .sort((a,b)=>b[1]-a[1])
+  .slice(0,6);
+}
+
+function escapeHTML(value){const map={"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"};return String(value).replace(/[&<>\"\']/g,ch=>map[ch]);}
+function head(){
+ $("#bStreak").textContent="🔥 "+DB.streak+" gün seri";
+ $("#bBest").textContent="⭐ En iyi "+DB.best+" WPM";
+ $("#bSess").textContent="✅ "+DB.sess+" çalışma";
+ $("#btnLayout").textContent="⌨️ "+LAYOUTS[DB.layout].name;
+ $("#btnSound").textContent=SOUND_LABELS[DB.soundMode]||SOUND_LABELS.piano;
+
+ const w=weakList();
+ $("#stats").innerHTML=
+  "<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px'>" +
+  "<div><b>Zayıf tuş analizi:</b> "+(w.length?w.map(x=>"<span class='weak-bar'>"+escapeHTML(uc(x[0]))+" <i>%"+escapeHTML(x[1])+" hata</i></span>").join(" "):"Henüz belirgin bir hata eğilimi yok, harika gidiyorsun.")+"</div>" +
+  "<button class='btn' id='btnReset' style='font-size:12px;padding:4px 9px'>İstatistikleri sıfırla</button>" +
+  "</div>" +
+  "<div class='hint'>İpucu: Telefonu yan çevirirsen geniş klavye görünümüne otomatik geçer.</div>";
+
+ $("#btnReset").onclick=()=>{
+  if(confirm("Tüm rekor ve zayıf tuş istatistikleri sıfırlansın mı?")){
+   DB.sess=0;DB.best=0;DB.streak=0;DB.last="";DB.weak={};DB.seen={};DB.lvl={Q:{},F:{}};
+   save();head();newRound();
+  }
+ };
+}
+
+const KEY={};let SHL,SHR,SPC;
+function buildKeyboard(){
+ const kb=$("#kb");kb.innerHTML="";
+ Object.keys(KEY).forEach(k=>delete KEY[k]);
+ const rows=LAYOUTS[DB.layout].rows;
+ rows.forEach((r,ri)=>{
+  const d=document.createElement("div");d.className="row";
+  if(ri===2)SHL=mk("⇧","k w",d,0,0,null);
+  [...r[0]].forEach((c,i)=>{
+   const label=(c==="."||c===",")?c:uc(c);
+   KEY[c]=mk(label,"k",d,r[1][i],r[1][i],c);
+  });
+  if(ri===2)SHR=mk("⇧","k w",d,7,7,null);
+  kb.appendChild(d);
+ });
+ const d=document.createElement("div");d.className="row";
+ SPC=mk("BOŞLUK · BAŞPARMAK","k sp",d,8,8," ");
+ kb.appendChild(d);
+
+ function mk(t,c,p,f,fIdx,charVal){
+  const e=document.createElement("button");e.type="button";e.className=c;e.textContent=t;
+  e.setAttribute("aria-label",charVal===" "?"Boşluk tuşu":(charVal?"Tuş "+t:t));
+  e.dataset.finger=fIdx!==undefined?fIdx:"";
+  e.style.setProperty("--h",[340,20,50,140,175,215,265,300,230][f]);
+  const press=ev=>{
+   if(ev)ev.preventDefault();
+   unlockAudio();
+   if(charVal===null||M==="oyun"||!S||S.done)return;
+   const need=S.text[S.pos];
+   const sendChar=(need&&uc(need)===need&&lc(need)===charVal)?need:charVal;
+   processChar(sendChar);
+  };
+  if(charVal!==null){
+   if(window.PointerEvent)e.addEventListener("pointerdown",press);
+   else e.addEventListener("click",press);
+   e.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")press(ev);});
+  }
+  p.appendChild(e);return e;
+ }
+}
+
+function hintKey(ch){
+ document.querySelectorAll(".next").forEach(e=>e.classList.remove("next"));
+ const fg=$("#fGuide");
+ if(!ch){fg.textContent="Parmak: Tamamlandı";return;}
+ if(ch===" "){
+  SPC.classList.add("next");
+  fg.textContent="Parmak: Başparmak (Boşluk)";
+  return;
+ }
+ const target=lc(ch);
+ const needShift=(ch!==target);
+ const e=KEY[target];
+ if(!e){
+  fg.textContent="Karakter: '"+ch+"'";
+  return;
+ }
+ e.classList.add("next");
+ const fIdx=parseInt(e.dataset.finger,10);
+ let guideText="Parmak: "+FINGER_NAMES[fIdx];
+ if(needShift){
+  const shiftSide=fIdx<4?SHR:SHL;
+  shiftSide.classList.add("next");
+  guideText+=" + "+(fIdx<4?"Sağ Shift":"Sol Shift");
+ }
+ fg.textContent=guideText;
+}
+
+function flash(ch){
+ const e=ch===" "?SPC:KEY[lc(ch)];
+ if(!e)return;
+ e.classList.add("hit");
+ setTimeout(()=>e.classList.remove("hit"),90);
+}
+
+function pseudo(al,focus){
+ const v=[...al].filter(c=>VOW.includes(c)),k=[...al].filter(c=>!VOW.includes(c));
+ const L=3+Math.floor(Math.random()*3);let w="";
+ for(let i=0;i<L;i++){
+  let pool=(i%2===0?k:v);if(!pool.length)pool=[...al];
+  w+=(focus&&focus.length&&Math.random()<.45)?pick(focus):pick(pool);
+ }
+ return w;
+}
+
+function gen(al,n,focus,withCaps=false){
+ const pool=WORDS.filter(w=>[...w].every(c=>al.includes(c))&&(!focus||!focus.length||[...w].some(c=>focus.includes(c))));
+ const out=[];
+ for(let i=0;i<n;i++){
+  let word=pool.length>4&&Math.random()<.72?pick(pool):pseudo(al,focus);
+  if(withCaps&&Math.random()<.3)word=uc(word[0])+word.slice(1);
+  out.push(word);
+ }
+ return out.join(" ");
+}
+
+let M="ders",LV=0,S=null;
+
+function opts(){
+ const o=$("#opts");o.innerHTML="";
+ if(M==="ders"){
+  o.innerHTML="<span>Seviye:</span><div class='lv' id='lv'></div>";
+  const lvlDone=DB.lvl[DB.layout]||{};
+  LAYOUTS[DB.layout].levels.forEach((_,i)=>{
+   const b=document.createElement("button");
+   b.className="tab"+(i===LV?" on":"");
+   b.textContent=(lvlDone[i]?"✓ ":"")+(i+1);
+   b.title="Harfler: "+uc(allow(i));
+   b.onclick=()=>{LV=i;newRound()};
+   $("#lv").appendChild(b);
+  });
+  o.insertAdjacentHTML("beforeend","<span>Tuşlar: <b>"+uc(allow(LV)).split("").join(" ")+"</b></span>");
+ }
+ if(M==="sinav"){
+  o.innerHTML=
+   "<label>Süre <select id='dur'><option value='1'>1 dk</option><option value='3' selected>3 dk (Kâtiplik Barajı: 90 Kelime)</option><option value='5'>5 dk</option><option value='10'>10 dk</option></select></label>" +
+   "<label>Hedef <input id='goal' type='number' min='15' max='150' style='width:60px' value='"+DB.goal+"'> WPM</label>";
+  $("#dur").onchange=newRound;
+  $("#goal").onchange=e=>{DB.goal=+e.target.value||35;save()};
+ }
+ const b=document.createElement("button");b.className="btn";b.textContent="↻ Yeni metin";b.onclick=newRound;o.appendChild(b);
+}
+
+function newRound(){
+ if(S&&S.timer)clearInterval(S.timer);
+ $("#res").style.display="none";
+ let t,strict=true,lim=0;
+ const wList=weakList().map(x=>x[0]);
+ const wordCount=Device.type==="Telefon"?15:22;
+
+ if(M==="ders"){
+  t=gen(allow(LV),wordCount,null,LV>=8);
+  $("#hint").textContent=Device.isTouch
+   ?"Harici klavyenle yazabilir veya aşağıdaki renkli tuşlara dokunabilirsin. Ana sıra: "+LAYOUTS[DB.layout].home
+   :"Parmaklarını ana sıraya ("+LAYOUTS[DB.layout].home+") yerleştir. %95 doğruluk ile sonraki seviyeye geçersin.";
+ }else if(M==="cumle"){
+  t=shuf(SENT).slice(0,Device.type==="Telefon"?2:3).join(" ");
+  $("#hint").textContent="Büyük harf ve noktalama işaretlerinde Shift tuşunu ters elinle kullanmaya özen göster.";
+ }else if(M==="zayif"){
+  if(!wList.length){
+   t=gen(allow(11),wordCount);
+   $("#msg").textContent="Henüz belirgin bir zayıf tuş görünmüyor. Biraz daha pratik yapalım.";
+  }else{
+   t=gen(allow(11),wordCount+2,wList);
+   $("#msg").textContent="Zayıf tuşlarına ("+wList.map(uc).join(", ")+") odaklanan özel çalışma hazırlandı!";
+  }
+ }else{
+  strict=false;
+  const mins=+($("#dur")?$("#dur").value:3);
+  lim=mins*60;t="";
+  while(t.length<mins*60*10)t+=shuf(SENT).join(" ")+" ";
+  $("#hint").textContent="Süre ilk harfe bastığın anda başlar. Geri silme kapalıdır.";
+ }
+
+ S={text:t.trim(),pos:0,err:0,strokes:0,ok:0,t0:0,strict,lim,done:false,timer:0};
+ opts();draw();hintKey(S.text[0]);upd();
+ $("#lTime").textContent=lim?"Süre "+fmt(lim):"";
+ if(M!=="zayif")$("#msg").textContent=pick(["Hazırsan başlayalım. Kendi ritmini bul.","Derin bir nefes al; parmakların hazır.","Bugün de güzel bir ilerleme kaydedebilirsin.","Bu turda kendi rekorunu geçmeyi dene."]);
+ if(!Device.isTouch)$("#text").focus({preventScroll:true});
+}
+
+function focusMobileInput(){
+ if(Device.isTouch){
+  $("#mobInput").value="";
+  try{$("#mobInput").focus({preventScroll:true});}catch(e){$("#mobInput").focus();}
+ }else{
+  try{$("#text").focus({preventScroll:true});}catch(e){$("#text").focus();}
+ }
+}
+
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+
+function draw(){
+ const el=$("#text");el.innerHTML="";
+ [...S.text].forEach((c,i)=>{
+  const s=document.createElement("span");s.textContent=c;
+  if(i===0)s.className="cur";
+  el.appendChild(s);
+ });
+ el.scrollTop=0;
+}
+
+function upd(){
+ const mins=S.t0?(Date.now()-S.t0)/6e4:0;
+ $("#lWpm").textContent=mins>0.015?Math.round((S.ok/5)/mins):0;
+ $("#lAcc").textContent=S.strokes?Math.round((S.ok/S.strokes)*100):100;
+ if(S.lim&&S.t0){
+  $("#lTime").textContent="Süre "+fmt(Math.max(0,S.lim-Math.floor((Date.now()-S.t0)/1000)));
+ }
+}
+
+function mark(i,cls){
+ const sp=$("#text").children;
+ if(sp[i])sp[i].className=cls;
+ const n=sp[i+1];
+ if(n){
+  n.className="cur";
+  const t=$("#text");
+  if(n.offsetTop>t.clientHeight-45)t.scrollTop=n.offsetTop-25;
+ }
+}
+
+function processChar(ch){
+ if(!S||S.done||!ch||ch.length!==1)return;
+ if(!S.t0){
+  S.t0=Date.now();
+  if(S.lim)S.timer=setInterval(()=>{upd();if(Date.now()-S.t0>=S.lim*1000)finish()},200);
+ }
+
+ const need=S.text[S.pos],low=lc(need);
+ DB.seen[low]=(DB.seen[low]||0)+1;
+ S.strokes++;
+ flash(ch);
+
+ if(ch===need){
+  playTone('ok',ch.charCodeAt(0));
+  S.ok++;mark(S.pos,"ok");S.pos++;$("#msg").textContent="";
+ }else{
+  playTone('bad');
+  S.err++;DB.weak[low]=(DB.weak[low]||0)+1;
+  if(S.strict){
+   const s=$("#text").children[S.pos];
+   s.className="bad cur";
+   setTimeout(()=>{if(S&&!S.done&&S.text[S.pos]===need&&$("#text").children[S.pos])$("#text").children[S.pos].className="cur"},180);
+   if(S.err%5===0)$("#msg").textContent=pick(["Sorun değil; biraz yavaşla ve doğruluğa odaklan.","Her hata, hangi noktayı tekrar etmen gerektiğini gösterir.","Nefes al, parmaklarını doğru konumlandır ve devam et."]);
+  }else{
+   mark(S.pos,"bad");S.pos++;
+  }
+ }
+ hintKey(S.text[S.pos]);
+ upd();
+ if(S.pos>=S.text.length)finish();
+}
+
+document.addEventListener("keydown",e=>{
+ if(M==="oyun"){gameKey(e);return;}
+ if(!S||S.done||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+ if(e.key==="Backspace"||e.key==="Tab"){if(e.key==="Tab")e.preventDefault();return;}
+ if(e.key.length!==1)return;
+ if(e.key===" ")e.preventDefault();
+ const onMobileInput=document.activeElement===$("#mobInput");
+ const physical=isPhysicalKeyboardEvent(e);
+ if(Device.isTouch&&physical)Device.markHardwareKeyboard();
+ if(onMobileInput){
+  if(physical){e.preventDefault();processChar(e.key);$("#mobInput").value="";}
+  return;
+ }
+ processChar(e.key);
+});
+
+$("#mobInput").addEventListener("input",e=>{
+ const val=e.data||e.target.value||"";
+ if(val){for(const ch of Array.from(val))processChar(ch);}
+ e.target.value="";
+});
+
+$("#text").addEventListener("click",focusMobileInput);
+$("#mobInput").addEventListener("click",focusMobileInput);
+
+function finish(){
+ if(S.done)return;
+ S.done=true;clearInterval(S.timer);hintKey(null);playTone('win');
+ if(Device.isTouch)$("#mobInput").blur();
+ const mins=Math.max((Date.now()-S.t0)/6e4,.04);
+ const wpm=Math.round((S.ok/5)/mins);
+ const acc=S.strokes?Math.round((S.ok/S.strokes)*100):0;
+ const typedWords=S.text.slice(0,S.pos).trim().split(/\s+/).filter(Boolean).length;
+
+ touchStreak();DB.sess++;
+ if(wpm>DB.best&&acc>=85)DB.best=wpm;
+
+ let extra="";
+ if(M==="ders"&&acc>=95){
+  if(!DB.lvl[DB.layout])DB.lvl[DB.layout]={};
+  DB.lvl[DB.layout][LV]=1;
+  extra=LV<11?"<p style='color:var(--ok);font-weight:600'>🎉 Seviye "+(LV+1)+" tamamlandı! Yeni harfler açıldı.</p>":"<p style='color:var(--ok);font-weight:600'>🏆 Tüm harf derslerini tamamladın!</p>";
+ }
+ if(M==="sinav"){
+  const katipNotu=S.lim===180?(typedWords>=90?" (3 dk 90 kelime barajı GEÇİLDİ! ✅)":" (3 dk barajı için "+(90-typedWords)+" kelime kaldı)"):"";
+  extra="<p><b>Yazılan Kelime:</b> "+typedWords+" kelime"+katipNotu+"</p>" +
+        "<p>"+(wpm>=DB.goal&&acc>=90?"🎯 Hedef hızına ulaştın!":"Hedefine "+Math.max(0,DB.goal-wpm)+" WPM kaldı, bir tur daha deneyelim!")+"</p>";
+ }
+
+ save();head();
+ const m=pick(acc>=97?MSG.great:acc>=92?MSG.good:MSG.ok);
+ const r=$("#res");r.style.display="block";
+ r.innerHTML=
+  "<div class='big'>"+wpm+" WPM</div>" +
+  "<p>Doğruluk: <b>%"+acc+"</b> &nbsp;|&nbsp; Doğru Vuruş: <b>"+S.ok+"</b> &nbsp;|&nbsp; Hata: <b>"+S.err+"</b></p>" +
+  "<p class='msg'>"+m+"</p>"+extra+
+  "<div style='display:flex;gap:8px;justify-content:center;flex-wrap:wrap'>" +
+  "<button class='btn pri' id='again'>↻ Bir tur daha</button>" +
+  (M==="ders"&&acc>=95&&LV<11?"<button class='btn' id='nxt'>Sonraki seviye ➔</button>":"") +
+  "</div>";
+
+ $("#again").onclick=newRound;
+ if($("#nxt"))$("#nxt").onclick=()=>{LV++;newRound()};
+ opts();
+ r.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+const cv=$("#cv"),cx=cv.getContext("2d");let G=null,raf=0;
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+const GW=WORDS.filter(w=>w.length>=3&&w.length<=8);
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+
+$("#gStart").onclick=()=>{
+ unlockAudio();
+ G={ws:[],score:0,lives:5,cur:null,sp:0,combo:0,run:true,last:performance.now()};
+ $("#gMsg").textContent="Hazırsan başlayalım. Kelimeleri yere düşmeden yaz!";
+ if(Device.isTouch){
+  $("#gameMobInput").value="";
+  try{$("#gameMobInput").focus({preventScroll:true});}catch(e){$("#gameMobInput").focus();}
+ }
+ cancelAnimationFrame(raf);loop(performance.now());
+};
+
+cv.addEventListener("click",()=>{
+ if(G&&G.run&&Device.isTouch){try{$("#gameMobInput").focus({preventScroll:true});}catch(e){$("#gameMobInput").focus();}}
+});
+
+function loop(now){
+ if(!G||!G.run)return;
+ const dt=Math.min(.05,(now-G.last)/1000);G.last=now;
+ const cssWidth=cv.getBoundingClientRect().width||840;
+ const scale=840/cssWidth;
+ const displayFont=Math.max(20,Math.min(34,cssWidth*.026));
+ cx.font="bold "+(displayFont*scale)+"px Consolas,monospace";
+ cx.textBaseline="top";
+ G.sp-=dt;
+ if(G.sp<=0){
+  const w=pick(Math.random()<.35?MOTI.filter(x=>x.length<=8):GW);
+  const wordWidth=cx.measureText(w).width,margin=14*scale;
+  const maxX=Math.max(margin,cv.width-wordWidth-margin);
+  G.ws.push({w,i:0,x:margin+Math.random()*Math.max(0,maxX-margin),y:-12});
+  G.sp=Math.max(.9,2.2-G.score/950);
+ }
+ const v=30+G.score/35;
+ G.ws.forEach(o=>o.y+=v*dt);
+ G.ws=G.ws.filter(o=>{
+  if(o.y>cv.height-10){
+   G.lives--;G.combo=0;playTone('bad');
+   if(G.cur===o)G.cur=null;
+   return false;
+  }
+  return true;
+ });
+
+ cx.clearRect(0,0,cv.width,cv.height);
+ G.ws.forEach(o=>{
+  const a=o.w.slice(0,o.i),b=o.w.slice(o.i);
+  cx.fillStyle=css("--acc");cx.fillText(a,o.x,o.y);
+  cx.fillStyle=G.cur===o?css("--ink"):css("--mut");
+  cx.fillText(b,o.x+cx.measureText(a).width,o.y);
+ });
+
+ const scoreFont=Math.max(14,Math.min(23,displayFont*.68));
+ cx.font="bold "+(scoreFont*scale)+"px Segoe UI,sans-serif";cx.fillStyle=css("--ink");
+ cx.fillText("Puan: "+G.score+"   Can: "+"♥".repeat(Math.max(0,G.lives))+(G.combo>2?"   🔥 "+G.combo+"x seri!":""),14*scale,10*scale);
+
+ if(G.lives<=0){
+  G.run=false;touchStreak();DB.sess++;save();head();playTone('win');
+  if(Device.isTouch)$("#gameMobInput").blur();
+  $("#gMsg").innerHTML="Oyun bitti! <b>"+G.score+" puan</b> topladın. "+pick(["Çok iyi oynadın!","Bir tur daha deneyip rekorunu geliştirebilirsin.","Her turda biraz daha hızlanıyorsun!"]);
+  return;
+ }
+ raf=requestAnimationFrame(loop);
+}
+
+function handleGameChar(rawChar){
+ if(!G||!G.run||!rawChar||rawChar.length!==1)return;
+ const c=lc(rawChar);
+ if(!G.cur){
+  const cand=G.ws.filter(o=>o.w[0]===c).sort((a,b)=>b.y-a.y)[0];
+  if(cand)G.cur=cand;
+ }
+ const o=G.cur;
+ if(!o){G.combo=0;playTone('bad');return;}
+ if(o.w[o.i]===c){
+  playTone('ok',c.charCodeAt(0));o.i++;
+  if(o.i>=o.w.length){
+   G.score+=o.w.length*10+G.combo*2;G.combo++;
+   G.ws=G.ws.filter(x=>x!==o);G.cur=null;
+  }
+ }else{
+  G.combo=0;playTone('bad');
+ }
+}
+
+function gameKey(e){
+ if(!G||!G.run||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+ if(e.key===" ")e.preventDefault();
+ const onGameInput=document.activeElement===$("#gameMobInput");
+ const physical=isPhysicalKeyboardEvent(e);
+ if(Device.isTouch&&physical)Device.markHardwareKeyboard();
+ if(onGameInput){if(physical&&e.key.length===1){e.preventDefault();handleGameChar(e.key);$("#gameMobInput").value="";}return;}
+ if(e.key.length===1)handleGameChar(e.key);
+}
+
+$("#gameMobInput").addEventListener("input",e=>{
+ const val=e.data||e.target.value||"";
+ if(val)for(const ch of Array.from(val))handleGameChar(ch);
+ e.target.value="";
+});
+
+function updateFullscreenButton(){
+ const active=!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains("app-fullscreen"));
+ $("#btnFs").textContent=active?"⛶ Tam ekrandan çık":"⛶ Tam Ekran";
+}
+$("#btnFs").onclick=()=>{
+ const doc=document,el=document.documentElement;
+ const nativeActive=!!(doc.fullscreenElement||doc.webkitFullscreenElement);
+ const fallbackActive=document.body.classList.contains("app-fullscreen");
+ if(nativeActive){
+  const exit=doc.exitFullscreen||doc.webkitExitFullscreen;
+  if(exit){try{const result=exit.call(doc);if(result&&result.catch)result.catch(()=>{});}catch(e){}}
+ }else if(fallbackActive){
+  document.body.classList.remove("app-fullscreen");
+ }else{
+  const request=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(request){
+   try{
+    const result=request.call(el);
+    if(result&&result.then)result.then(()=>{
+     try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(()=>{});}catch(e){}
+    }).catch(()=>document.body.classList.add("app-fullscreen"));
+   }catch(e){document.body.classList.add("app-fullscreen");}
+  }else{document.body.classList.add("app-fullscreen");}
+ }
+ updateFullscreenButton();
+};
+document.addEventListener("fullscreenchange",updateFullscreenButton);
+document.addEventListener("webkitfullscreenchange",updateFullscreenButton);
+$("#btnTheme").onclick=cycleTheme;
+$("#btnVirtual").onclick=()=>Device.toggleVirtual();
+
+$("#btnLayout").onclick=()=>{
+ DB.layout=DB.layout==="Q"?"F":"Q";
+ LV=0;save();head();buildKeyboard();newRound();
+};
+
+$("#btnSound").onclick=()=>{
+ const idx=SOUND_ORDER.indexOf(DB.soundMode);
+ DB.soundMode=SOUND_ORDER[(idx+1)%SOUND_ORDER.length];
+ save();head();
+ unlockAudio();
+ if(DB.soundMode!=="off")playTone('ok',65);
+};
+
+$("#tabs").onclick=e=>{
+ const b=e.target.closest(".tab");if(!b)return;
+ M=b.dataset.m;
+ document.querySelectorAll("#tabs .tab").forEach(x=>x.classList.toggle("on",x===b));
+ const g=M==="oyun";
+ $("#typeView").style.display=g?"none":"block";
+ $("#game").style.display=g?"block":"none";
+ $("#res").style.display="none";
+ if(G)G.run=false;
+ if(!g)newRound();
+ else{cx.clearRect(0,0,cv.width,cv.height);$("#gMsg").textContent="Başlamak için 'Oyunu başlat' butonuna dokun.";}
+};
+
+$("#quote").textContent=pick(QUOTES);
+applyTheme();
+Device.detect();
+buildKeyboard();
+head();
+newRound();
+</script>
+</body>
+</html>
