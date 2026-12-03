@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Elif Klavye Akademisi</title>
+<style>
+:root{--bg:#f7f1fb;--card:#fff;--ink:#2a1636;--mut:#7d6b8a;--acc:#d6246e;--ok:#14876a;--bad:#d62839;--line:#e8dbf1;--sh:0 4px 16px rgba(42,22,54,.06)}
+@media(prefers-color-scheme:dark){:root{--bg:#190f22;--card:#251733;--ink:#f6ecfb;--mut:#a998b8;--acc:#ff5fa6;--ok:#4fd8ae;--bad:#ff6b7d;--line:#3b2850;--sh:0 4px 16px rgba(0,0,0,.3)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Tahoma,sans-serif;transition:background .2s}
+.wrap{max-width:1020px;margin:0 auto;padding:16px}
+h1{font:700 clamp(22px,4vw,28px) Georgia,"Times New Roman",serif;margin:0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px}
+.quote{color:var(--mut);margin:4px 0 8px;font-style:italic;font-size:14px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.badge{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;box-shadow:var(--sh)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+button,select,input{font:inherit;color:inherit}
+.tab,.btn{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:7px 14px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.tab:hover,.btn:hover{border-color:var(--acc)}
+.tab.on,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.tab:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
+.opts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:var(--mut);font-size:14px}
+.opts select,.opts input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+
+/* Yazma alanı ve gizli mobil input */
+.text-wrap{position:relative}
+#text{position:relative;height:150px;overflow-y:auto;font:clamp(20px,3.2vw,25px)/1.75 Consolas,"Courier New",monospace;white-space:pre-wrap;word-break:break-word;border-radius:10px;padding:10px 14px;background:var(--bg);border:1px solid var(--line);outline:none;cursor:text}
+#text span{border-radius:3px;padding:0 1px}
+#mobInput{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;background:transparent;color:transparent;caret-color:transparent;z-index:2;font-size:16px}
+.ok{color:var(--ok)}.bad{color:#fff;background:var(--bad)}.cur{background:var(--acc);color:#fff}
+
+.live{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;font-weight:600;flex-wrap:wrap}
+.live-metrics{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.live b{font-size:21px;color:var(--acc)}
+.finger-guide{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:13px;color:var(--ink)}
+.hint{color:var(--mut);font-size:13px;margin-top:8px}
+.msg{font-size:16px;margin:8px 0;min-height:24px;font-weight:500}
+
+/* Duyarlı (Responsive) Sanal Klavye */
+#kb{display:flex;flex-direction:column;gap:5px;align-items:center;margin-top:14px;user-select:none;width:100%}
+.row{display:flex;gap:4px;width:100%;max-width:720px;justify-content:center}
+.k{--h:0;flex:1;min-width:0;max-width:48px;height:44px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:clamp(12px,2.2vw,15px);border:1px solid var(--line);background:color-mix(in srgb,hsl(var(--h) 80% 60%) 20%,var(--card));transition:transform .07s,background .1s;cursor:pointer}
+.k.w{flex:1.65;max-width:78px;font-size:clamp(11px,1.8vw,13px)}
+.k.sp{flex:6;max-width:320px;font-size:12px;color:var(--mut)}
+.k.next{outline:3px solid var(--acc);background:var(--acc)!important;color:#fff!important;transform:translateY(-2px)}
+.k.hit{transform:translateY(2px)}
+
+#res{display:none;text-align:center}
+#res .big{font:700 38px Georgia,serif;color:var(--acc)}
+#game{display:none}
+canvas{width:100%;max-width:100%;height:auto;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:block;touch-action:manipulation}
+.lv{display:flex;gap:5px;flex-wrap:wrap}
+.lv .tab{padding:4px 10px;font-size:13px}
+.weak-bar{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:3px;font-size:13px}
+.weak-bar i{font-style:normal;color:var(--bad);font-weight:700}
+
+/* Mobil ve Tablet Uyarlamaları */
+@media(max-width:768px){
+ .wrap{padding:10px}
+ .panel{padding:12px}
+ #text{height:125px;padding:8px 10px}
+ .k{height:40px;border-radius:6px}
+ .row{gap:3px}
+ .finger-guide{width:100%;text-align:center}
+}
+@media(max-width:480px){
+ .k{height:38px;font-size:12px}
+ .k.w{font-size:10px}
+ .controls .btn{padding:6px 10px;font-size:13px}
+}
+/* Yatay (Landscape) Ekran Optimizasyonu (Telefon/Tablet Yan Ekran) */
+@media(max-height:520px) and (orientation:landscape){
+ .wrap{padding:8px 14px}
+ .quote,.badges{display:none}
+ .top{margin-bottom:4px}
+ h1{font-size:20px}
+ .tabs{margin:4px 0}
+ .tab{padding:4px 10px;font-size:13px}
+ .panel{padding:10px;margin-bottom:8px}
+ #text{height:82px;font-size:18px;line-height:1.5;padding:6px 10px}
+ .live{margin-top:6px;font-size:13px}
+ .live b{font-size:17px}
+ .msg{margin:4px 0;min-height:20px;font-size:14px}
+ #kb{margin-top:6px;gap:3px}
+ .k{height:32px;font-size:12px}
+ .hint{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top">
+  <div>
+   <h1>Elif Klavye Akademisi</h1>
+   <div class="quote" id="quote"></div>
+  </div>
+  <div class="controls">
+   <span class="badge" id="devBadge" title="Algılanan cihaz ve ekran modu">💻 Masaüstü</span>
+   <button class="btn" id="btnLayout" title="Klavye düzenini değiştir">⌨️ Türkçe Q</button>
+   <button class="btn" id="btnSound" title="Tuş seslerini aç/kapat">🔊 Ses</button>
+  </div>
+ </div>
+
+ <div class="badges">
+  <span class="badge" id="bStreak"></span>
+  <span class="badge" id="bBest"></span>
+  <span class="badge" id="bSess"></span>
+ </div>
+
+ <div class="tabs" id="tabs">
+  <button class="tab on" data-m="ders">Harf dersleri</button>
+  <button class="tab" data-m="cumle">Motivasyon cümleleri</button>
+  <button class="tab" data-m="sinav">Kâtiplik / Sınav provası</button>
+  <button class="tab" data-m="zayif">Zayıf tuşlarım</button>
+  <button class="tab" data-m="oyun">Kelime avı (oyun)</button>
+ </div>
+
+ <div class="panel" id="typeView">
+  <div class="opts" id="opts"></div>
+  <div class="text-wrap">
+   <div id="text" tabindex="0" aria-label="Yazma alanı"></div>
+   <input type="text" id="mobInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Mobil yazma girişi">
+  </div>
+  <div class="live">
+   <div class="live-metrics">
+    <span>Hız <b id="lWpm">0</b> WPM</span>
+    <span>Doğruluk <b id="lAcc">100</b>%</span>
+    <span id="lTime"></span>
+   </div>
+   <div class="finger-guide" id="fGuide">Parmak: Hazır</div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="hint" id="hint">Başlamak için metne dokun veya tıkla ve yazmaya başla.</div>
+  <div id="kb"></div>
+ </div>
+
+ <div class="panel" id="res"></div>
+
+ <div class="panel" id="game">
+  <div class="opts">
+   <span>Düşen kelimeleri yere değmeden yaz. 5 canın var.</span>
+   <button class="btn pri" id="gStart">Oyunu başlat</button>
+  </div>
+  <canvas id="cv" width="820" height="360"></canvas>
+  <input type="text" id="gameMobInput" style="position:fixed;left:-9999px;opacity:0" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <div class="msg" id="gMsg"></div>
+ </div>
+
+ <div class="panel" id="stats"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const lc=c=>c.toLocaleLowerCase('tr');
+const uc=c=>c.toLocaleUpperCase('tr');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- Otomatik Cihaz ve Ekran Yönü Algılama ---------- */
+const Device={
+ isTouch:false,
+ type:"Masaüstü",
+ orient:"Yatay",
+ detect(){
+  this.isTouch=('ontouchstart' in window)||(navigator.maxTouchPoints>0)||window.matchMedia("(pointer:coarse)").matches;
+  const w=window.innerWidth,h=window.innerHeight;
+  this.orient=w>=h?"Yatay":"Dikey";
+  const minDim=Math.min(w,h);
+  if(!this.isTouch&&w>=1024){
+   this.type="Masaüstü";
+  }else if(minDim>=600){
+   this.type="Tablet";
+  }else{
+   this.type="Telefon";
+  }
+  const icon=this.type==="Masaüstü"?"💻":(this.type==="Tablet"?"📱":"📲");
+  const orientLabel=this.type!=="Masaüstü"?" ("+this.orient+")":"";
+  $("#devBadge").textContent=icon+" "+this.type+orientLabel;
+  this.applyAdaptiveLayout();
+ },
+ applyAdaptiveLayout(){
+  const mobInp=$("#mobInput");
+  if(this.isTouch){
+   mobInp.style.display="block";
+  }else{
+   mobInp.style.display="none";
+  }
+ }
+};
+window.addEventListener("resize",()=>Device.detect());
+window.addEventListener("orientationchange",()=>setTimeout(()=>Device.detect(),150));
+
+/* ---------- Ses Motoru (Web Audio API) ---------- */
+let audioCtx=null;
+function playTone(type){
+ if(!DB.sound)return;
+ try{
+  if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+  osc.connect(gain);gain.connect(audioCtx.destination);
+  const now=audioCtx.currentTime;
+  if(type==='ok'){
+   osc.type='triangle';osc.frequency.setValueAtTime(520,now);osc.frequency.exponentialRampToValueAtTime(140,now+0.035);
+   gain.gain.setValueAtTime(0.08,now);gain.gain.exponentialRampToValueAtTime(0.001,now+0.035);
+   osc.start(now);osc.stop(now+0.035);
+  }else if(type==='bad'){
+   osc.type='sawtooth';osc.frequency.setValueAtTime(140,now);osc.frequency.linearRampToValueAtTime(95,now+0.09);
+   gain.gain.setValueAtTime(0.11,now);gain.gain.exponentialRampToValueAtTime(0.001,now+0.09);
+   osc.start(now);osc.stop(now+0.09);
+  }else if(type==='win'){
+   osc.type='sine';osc.frequency.setValueAtTime(440,now);osc.frequency.setValueAtTime(554,now+0.08);osc.frequency.setValueAtTime(659,now+0.16);
+   gain.gain.setValueAtTime(0.1,now);gain.gain.exponentialRampToValueAtTime(0.001,now+0.3);
+   osc.start(now);osc.stop(now+0.3);
+  }
+ }catch(e){}
+}
+
+/* ---------- Elif'e Özel Metinler ---------- */
+const SENT=[
+ "Elif, her gün yazdığın her harf seni hedefine bir adım daha yaklaştırıyor.",
+ "Elif azmiyle, kararlılığıyla ve çalışkanlığıyla her sınavın üstesinden gelir.",
+ "Sen bir şeyi istediğinde başarmanın yolunu mutlaka bulursun Elif.",
+ "Parmakların her gün biraz daha hızlanıyor ve sen farkında bile değilsin.",
+ "Elif için imkansız diye bir şey yok, sadece henüz çalışmadığı şeyler var.",
+ "Bugün yaptığın küçük bir çalışma, yarınki büyük başarının temelidir.",
+ "Zeki, güçlü ve cesur bir kızsın Elif, kendine güven ve devam et.",
+ "Hata yapmak öğrenmenin parçasıdır, Elif her hatadan daha güçlü çıkar.",
+ "Sınav günü sakin kalacak, nefes alacak ve parmaklarına güvenecek.",
+ "Elif, hayallerin senin kadar büyük ve sen onlara ulaşmak için yeterince güçlüsün.",
+ "Disiplinle yaptığın her tekrar, seni diğerlerinden bir adım öne taşır.",
+ "Elif ne öğrenirse öğrensin, başladığı işi güzelce bitirir.",
+ "Yorulduğunda bırakma, sadece biraz dinlen ve yeniden başla Elif.",
+ "Sen çalıştıkça şanslı olursun, çünkü şans hazırlıklı olanın yanındadır.",
+ "Elif hızlı yazar, doğru yazar ve sınavdan alnının akıyla çıkar.",
+ "Her sabah güzel bir başlangıç, her akşam gurur duyacağın bir gün olsun.",
+ "Güzel kalbin, parlak zekan ve çalışkan ellerin seni çok yükseklere taşıyacak.",
+ "Elif, başarı bir gecede gelmez ama sen her gün ona biraz daha yaklaşıyorsun.",
+ "Hayatta ne yaparsan yap, Elif olmanın gücü her zaman seninle.",
+ "Sınav sadece bir gün, sen ise her gün çalışan bir şampiyonsun.",
+ "Elif kendi hızında ilerler ve her gün bir önceki halinden daha iyi olur.",
+ "Dünyanın en güzel işleri sabır ve emekle yapılır, sende ikisi de var Elif.",
+ "Parmaklarının ucunda koca bir gelecek var, hadi onu yazmaya başla.",
+ "Elif, sana inanan insanlar var ve en çok da sen kendine inanmalısın.",
+ "Her yeni beceri biraz zor başlar, sonra bir bakarsın ustalaşmışsın Elif.",
+ "Spor, okul, sınav ya da hayal, Elif hangisine odaklanırsa onu başarır.",
+ "Bugün çalışan Elif, yarın sınav salonuna gülümseyerek girecek.",
+ "Sen ışık saçan bir insansın Elif ve bunu hiçbir zaman unutma."
+];
+
+const MOTI=["elif","azim","başarı","hedef","cesur","güçlü","parlak","yıldız","zeki","umut","emek","gurur","şampiyon","sabır","hayal","zafer","enerji","kararlı","harika","mükemmel","çalışkan","yetenek"];
+const QUOTES=["Bugün de harika olacaksın, Elif.","Elif, her tuş bir adım, her adım bir zafer.","Bugünkü hedef: dünden bir tık daha iyi.","Sen yapabilirsin Elif, hep yapabildin.","Küçük adımlar büyük sınavları kazandırır."];
+const MSG={
+ great:["Muhteşem Elif! Parmakların uçuyor, sınavda da böyle yazacaksın.","Harikasın Elif! Bu doğruluk gerçekten ustalık işi.","Elif şampiyon gibi yazdı, bu seviyeyi koru!"],
+ good:["Çok iyi gidiyorsun Elif! Birkaç tekrar daha ve tam olacak.","Güzel iş Elif, gelişim gözle görülür.","Elif, tam yolundasın. Bir sonraki tur daha da iyi olacak."],
+ ok:["Sorun değil Elif, hata öğrenmenin parçası. Yavaşla ve doğruluğa odaklan.","Elif, her usta bir zamanlar acemiydi. Devam et, gelişiyorsun!","Pes etmek yok Elif! Önce doğru yaz, hız arkasından gelir."]
+};
+const WORDS=("ev el ak al at ay ağ baş ben bir bu çok dal dağ dil diş dost eş fal gül göl göz han ısı iş kal kar kas kız kol kul lale masa mavi mor nar ney ses sal sağ saf şal şey su taş tel ten tuz uzak yol yaz yıl yüz zil zor ada araba arka ayak bahar balık baba bilgi bulut çiçek çalış deniz dünya ekmek eğitim fikir güzel gönül hayat hafta ışık işte kalem kitap kalp kuş kedi kapı kelime komşu limon mutlu müzik nehir ocak okul önce özgür ödül para pazar renk saat sabah sevgi sınıf söz şehir şarkı tatlı telefon toprak umut vakit yarın yıldız yaprak yemek yürek zaman zeytin dikkat doğru hızlı sakin parmak klavye harf cümle satır sayfa metin tuş deneme sınav başarı çalışma bilgisayar öğrenci öğretmen arkadaş gökyüzü sonbahar akşam kahve gülümse devam hedef adalet kanun belge dosya dilekçe karar tutanak zabıt mahkeme").split(" ").concat(MOTI);
+const VOW="aeıioöuü";
+
+/* ---------- Klavye Düzenleri (Q ve F - Gerçek Türkçe Dizilim) ---------- */
+const LAYOUTS={
+ Q:{
+  name:"Türkçe Q",
+  home:"A S D F - J K L Ş",
+  levels:["asdfjklş","gh","i","eo","ur","tn","mı","yb","cçz","pv","üöğ","wqx"],
+  rows:[
+   ["qwertyuıopğü",[0,1,2,3,3,4,4,5,6,7,7,7],0],
+   ["asdfghjklşi,",[0,1,2,3,3,4,4,5,6,7,7,7],10],
+   ["zxcvbnmöç.",[0,1,2,3,3,4,4,5,6,7],0]
+  ]
+ },
+ F:{
+  name:"Türkçe F",
+  home:"U İ E A - K M L Y",
+  levels:["uieakmly","üt","ş","oö","rd","nç","zı","sg","pb","cğ","hv","fjwxq"],
+  rows:[
+   ["fgğıodrnhpqw",[0,1,2,3,3,4,4,5,6,7,7,7],0],
+   ["uieaütkmlyşx",[0,1,2,3,3,4,4,5,6,7,7,7],10],
+   ["jövcçzsb.,",[0,1,2,3,3,4,4,5,6,7],0]
+  ]
+ }
+};
+
+const FINGER_NAMES=[
+ "Sol Serçe Parmağı",
+ "Sol Yüzük Parmağı",
+ "Sol Orta Parmağı",
+ "Sol İşaret Parmağı",
+ "Sağ İşaret Parmağı",
+ "Sağ Orta Parmağı",
+ "Sağ Yüzük Parmağı",
+ "Sağ Serçe Parmağı",
+ "Başparmak (Boşluk)"
+];
+
+const allow=l=>LAYOUTS[DB.layout].levels.slice(0,l+1).join("");
+
+/* ---------- Yerel Kayıt ---------- */
+let DB=JSON.parse(localStorage.getItem("elifKlavyeV3")||"null")||{
+ sess:0,best:0,streak:0,last:"",weak:{},seen:{},lvl:{Q:{},F:{}},goal:35,layout:"Q",sound:true
+};
+if(!DB.lvl.Q)DB.lvl={Q:{},F:{}};
+const save=()=>{try{localStorage.setItem("elifKlavyeV3",JSON.stringify(DB))}catch(e){}};
+const today=()=>new Date().toISOString().slice(0,10);
+
+function touchStreak(){
+ const t=today();if(DB.last===t)return;
+ const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ DB.streak=DB.last===y?DB.streak+1:1;DB.last=t;
+}
+
+function weakList(){
+ return Object.keys(DB.seen)
+  .filter(k=>DB.seen[k]>=5)
+  .map(k=>[k,Math.round(((DB.weak[k]||0)/DB.seen[k])*100)])
+  .filter(x=>x[1]>=8)
+  .sort((a,b)=>b[1]-a[1])
+  .slice(0,6);
+}
+
+function head(){
+ $("#bStreak").textContent="🔥 "+DB.streak+" gün seri";
+ $("#bBest").textContent="⭐ En iyi "+DB.best+" WPM";
+ $("#bSess").textContent="✅ "+DB.sess+" çalışma";
+ $("#btnLayout").textContent="⌨️ "+LAYOUTS[DB.layout].name;
+ $("#btnSound").textContent=DB.sound?"🔊 Ses":"🔇 Sessiz";
+
+ const w=weakList();
+ $("#stats").innerHTML=
+  "<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px'>" +
+  "<div><b>Zayıf tuş analizi:</b> "+(w.length?w.map(x=>"<span class='weak-bar'>"+uc(x[0])+" <i>%"+x[1]+" hata</i></span>").join(" "):"Henüz belirgin bir hata eğilimi yok, harika gidiyorsun.")+"</div>" +
+  "<button class='btn' id='btnReset' style='font-size:13px;padding:4px 10px'>İstatistikleri sıfırla</button>" +
+  "</div>" +
+  "<div class='hint'>Tüm ilerlemen ve zayıf tuş verilerin yalnızca bu cihazda saklanır.</div>";
+
+ $("#btnReset").onclick=()=>{
+  if(confirm("Elif, tüm rekor ve zayıf tuş istatistiklerin sıfırlansın mı?")){
+   DB.sess=0;DB.best=0;DB.streak=0;DB.last="";DB.weak={};DB.seen={};DB.lvl={Q:{},F:{}};
+   save();head();newRound();
+  }
+ };
+}
+
+/* ---------- Sanal Klavye Çizimi (Dokunmatik Destekli) ---------- */
+const KEY={};let SHL,SHR,SPC;
+function buildKeyboard(){
+ const kb=$("#kb");kb.innerHTML="";
+ Object.keys(KEY).forEach(k=>delete KEY[k]);
+ const rows=LAYOUTS[DB.layout].rows;
+ rows.forEach((r,ri)=>{
+  const d=document.createElement("div");d.className="row";
+  if(ri===2)SHL=mk("⇧","k w",d,0,0,null);
+  [...r[0]].forEach((c,i)=>{
+   const label=(c==="."||c===",")?c:uc(c);
+   KEY[c]=mk(label,"k",d,r[1][i],r[1][i],c);
+  });
+  if(ri===2)SHR=mk("⇧","k w",d,7,7,null);
+  kb.appendChild(d);
+ });
+ const d=document.createElement("div");d.className="row";
+ SPC=mk("BOŞLUK","k sp",d,8,8," ");
+ kb.appendChild(d);
+
+ function mk(t,c,p,f,fIdx,charVal){
+  const e=document.createElement("div");e.className=c;e.textContent=t;
+  e.dataset.finger=fIdx!==undefined?fIdx:"";
+  e.style.setProperty("--h",[340,20,50,140,175,215,265,300,230][f]);
+  if(charVal!==null){
+   e.addEventListener("pointerdown",ev=>{
+    ev.preventDefault();
+    if(M==="oyun")return;
+    if(!S||S.done)return;
+    const need=S.text[S.pos];
+    const sendChar=(need&&uc(need)===need&&lc(need)===charVal)?need:charVal;
+    processChar(sendChar);
+   });
+  }
+  p.appendChild(e);return e;
+ }
+}
+
+function hintKey(ch){
+ document.querySelectorAll(".next").forEach(e=>e.classList.remove("next"));
+ const fg=$("#fGuide");
+ if(!ch){fg.textContent="Parmak: Tamamlandı";return;}
+ if(ch===" "){
+  SPC.classList.add("next");
+  fg.textContent="Parmak: Başparmak (Boşluk)";
+  return;
+ }
+ const target=lc(ch);
+ const needShift=(ch!==target);
+ const e=KEY[target];
+ if(!e){
+  fg.textContent="Karakter: '"+ch+"'";
+  return;
+ }
+ e.classList.add("next");
+ const fIdx=parseInt(e.dataset.finger,10);
+ let guideText="Parmak: "+FINGER_NAMES[fIdx];
+ if(needShift){
+  const shiftSide=fIdx<4?SHR:SHL;
+  shiftSide.classList.add("next");
+  guideText+=" + "+(fIdx<4?"Sağ Shift":"Sol Shift");
+ }
+ fg.textContent=guideText;
+}
+
+function flash(ch){
+ const e=ch===" "?SPC:KEY[lc(ch)];
+ if(!e)return;
+ e.classList.add("hit");
+ setTimeout(()=>e.classList.remove("hit"),90);
+}
+
+/* ---------- Metin Üretici ---------- */
+function pseudo(al,focus){
+ const v=[...al].filter(c=>VOW.includes(c)),k=[...al].filter(c=>!VOW.includes(c));
+ const L=3+Math.floor(Math.random()*3);let w="";
+ for(let i=0;i<L;i++){
+  let pool=(i%2===0?k:v);if(!pool.length)pool=[...al];
+  w+=(focus&&focus.length&&Math.random()<.45)?pick(focus):pick(pool);
+ }
+ return w;
+}
+
+function gen(al,n,focus,withCaps=false){
+ const pool=WORDS.filter(w=>[...w].every(c=>al.includes(c))&&(!focus||!focus.length||[...w].some(c=>focus.includes(c))));
+ const out=[];
+ for(let i=0;i<n;i++){
+  let word=pool.length>4&&Math.random()<.72?pick(pool):pseudo(al,focus);
+  if(withCaps&&Math.random()<.3)word=uc(word[0])+word.slice(1);
+  out.push(word);
+ }
+ return out.join(" ");
+}
+
+/* ---------- Yazma Motoru ---------- */
+let M="ders",LV=0,S=null;
+
+function opts(){
+ const o=$("#opts");o.innerHTML="";
+ if(M==="ders"){
+  o.innerHTML="<span>Seviye:</span><div class='lv' id='lv'></div>";
+  const lvlDone=DB.lvl[DB.layout]||{};
+  LAYOUTS[DB.layout].levels.forEach((_,i)=>{
+   const b=document.createElement("button");
+   b.className="tab"+(i===LV?" on":"");
+   b.textContent=(lvlDone[i]?"✓ ":"")+(i+1);
+   b.title="Harfler: "+uc(allow(i));
+   b.onclick=()=>{LV=i;newRound()};
+   $("#lv").appendChild(b);
+  });
+  o.insertAdjacentHTML("beforeend","<span>Tuşlar: <b>"+uc(allow(LV)).split("").join(" ")+"</b></span>");
+ }
+ if(M==="sinav"){
+  o.innerHTML=
+   "<label>Süre <select id='dur'><option value='1'>1 dk</option><option value='3' selected>3 dk (Kâtiplik Barajı: 90 Kelime)</option><option value='5'>5 dk</option><option value='10'>10 dk</option></select></label>" +
+   "<label>Hedef <input id='goal' type='number' min='15' max='150' style='width:64px' value='"+DB.goal+"'> WPM</label>";
+  $("#dur").onchange=newRound;
+  $("#goal").onchange=e=>{DB.goal=+e.target.value||35;save()};
+ }
+ const b=document.createElement("button");b.className="btn";b.textContent="↻ Yeni metin";b.onclick=newRound;o.appendChild(b);
+}
+
+function newRound(){
+ if(S&&S.timer)clearInterval(S.timer);
+ $("#res").style.display="none";
+ let t,strict=true,lim=0;
+ const wList=weakList().map(x=>x[0]);
+ const wordCount=Device.type==="Telefon"?14:22;
+
+ if(M==="ders"){
+  t=gen(allow(LV),wordCount,null,LV>=8);
+  $("#hint").textContent=Device.isTouch
+   ?"Harici klavyenle yazabilir veya aşağıdaki sanal tuşlara dokunabilirsin. Ana sıra: "+LAYOUTS[DB.layout].home
+   :"Parmaklarını ana sıraya ("+LAYOUTS[DB.layout].home+") yerleştir. %95 doğruluk ile sonraki seviyeye geçersin.";
+ }else if(M==="cumle"){
+  t=shuf(SENT).slice(0,Device.type==="Telefon"?2:3).join(" ");
+  $("#hint").textContent="Büyük harf ve noktalama işaretlerinde Shift tuşunu ters elinle kullanmaya özen göster.";
+ }else if(M==="zayif"){
+  if(!wList.length){
+   t=gen(allow(11),wordCount);
+   $("#msg").textContent="Elif, henüz zayıf tuşun yok! Biraz pratik yap, seni analiz edeyim.";
+  }else{
+   t=gen(allow(11),wordCount+2,wList);
+   $("#msg").textContent="Zayıf tuşlarına ("+wList.map(uc).join(", ")+") odaklanan özel çalışma hazırlandı!";
+  }
+ }else{
+  strict=false;
+  const mins=+($("#dur")?$("#dur").value:3);
+  lim=mins*60;t="";
+  while(t.length<mins*60*10)t+=shuf(SENT).join(" ")+" ";
+  $("#hint").textContent="Süre ilk harfe bastığın anda başlar. Geri silme kapalıdır.";
+ }
+
+ S={text:t.trim(),pos:0,err:0,strokes:0,ok:0,t0:0,strict,lim,done:false,timer:0};
+ opts();draw();hintKey(S.text[0]);upd();
+ $("#lTime").textContent=lim?"Süre "+fmt(lim):"";
+ if(M!=="zayif")$("#msg").textContent=pick(["Hazır mısın Elif? Sen başaracaksın!","Derin bir nefes al Elif, parmaklar hazır.","Bugün de parlayacaksın Elif!","Elif, bu tur kendi rekorunu kırabilirsin."]);
+ focusActiveInput();
+}
+
+function focusActiveInput(){
+ if(Device.isTouch){
+  $("#mobInput").value="";
+  $("#mobInput").focus({preventScroll:true});
+ }else{
+  $("#text").focus({preventScroll:true});
+ }
+}
+
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+
+function draw(){
+ const el=$("#text");el.innerHTML="";
+ [...S.text].forEach((c,i)=>{
+  const s=document.createElement("span");s.textContent=c;
+  if(i===0)s.className="cur";
+  el.appendChild(s);
+ });
+ el.scrollTop=0;
+}
+
+function upd(){
+ const mins=S.t0?(Date.now()-S.t0)/6e4:0;
+ $("#lWpm").textContent=mins>0.015?Math.round((S.ok/5)/mins):0;
+ $("#lAcc").textContent=S.strokes?Math.round((S.ok/S.strokes)*100):100;
+ if(S.lim&&S.t0){
+  $("#lTime").textContent="Süre "+fmt(Math.max(0,S.lim-Math.floor((Date.now()-S.t0)/1000)));
+ }
+}
+
+function mark(i,cls){
+ const sp=$("#text").children;
+ if(sp[i])sp[i].className=cls;
+ const n=sp[i+1];
+ if(n){
+  n.className="cur";
+  const t=$("#text");
+  if(n.offsetTop>t.clientHeight-55)t.scrollTop=n.offsetTop-35;
+ }
+}
+
+function processChar(ch){
+ if(!S||S.done||!ch||ch.length!==1)return;
+ if(!S.t0){
+  S.t0=Date.now();
+  if(S.lim)S.timer=setInterval(()=>{upd();if(Date.now()-S.t0>=S.lim*1000)finish()},200);
+ }
+
+ const need=S.text[S.pos],low=lc(need);
+ DB.seen[low]=(DB.seen[low]||0)+1;
+ S.strokes++;
+ flash(ch);
+
+ if(ch===need){
+  playTone('ok');
+  S.ok++;mark(S.pos,"ok");S.pos++;$("#msg").textContent="";
+ }else{
+  playTone('bad');
+  S.err++;DB.weak[low]=(DB.weak[low]||0)+1;
+  if(S.strict){
+   const s=$("#text").children[S.pos];
+   s.className="bad cur";
+   setTimeout(()=>{if(S&&!S.done&&S.text[S.pos]===need&&$("#text").children[S.pos])$("#text").children[S.pos].className="cur"},180);
+   if(S.err%5===0)$("#msg").textContent=pick(["Sorun değil Elif, yavaşla ve doğruluğa odaklan.","Hata yapan Elif öğreniyor demektir.","Nefes al, parmaklar yerine otursun, devam."]);
+  }else{
+   mark(S.pos,"bad");S.pos++;
+  }
+ }
+ hintKey(S.text[S.pos]);
+ upd();
+ if(S.pos>=S.text.length)finish();
+}
+
+/* Fiziksel Klavye Dinleyicisi */
+document.addEventListener("keydown",e=>{
+ if(M==="oyun"){gameKey(e);return;}
+ if(!S||S.done||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==="Backspace"||e.key==="Tab"){if(e.key==="Tab")e.preventDefault();return;}
+ if(e.key.length!==1)return;
+ if(e.key===" ")e.preventDefault();
+ if(document.activeElement===$("#mobInput"))return;
+ processChar(e.key);
+});
+
+/* Mobil / Tablet Ekran Klavyesi Dinleyicisi */
+$("#mobInput").addEventListener("input",e=>{
+ const val=e.target.value;
+ if(val&&val.length>0){
+  const lastChar=val[val.length-1];
+  processChar(lastChar);
+ }
+ e.target.value="";
+});
+
+$("#text").addEventListener("click",focusActiveInput);
+$("#mobInput").addEventListener("click",focusActiveInput);
+
+function finish(){
+ if(S.done)return;
+ S.done=true;clearInterval(S.timer);hintKey(null);playTone('win');
+ if(Device.isTouch)$("#mobInput").blur();
+ const mins=Math.max((Date.now()-S.t0)/6e4,.04);
+ const wpm=Math.round((S.ok/5)/mins);
+ const acc=S.strokes?Math.round((S.ok/S.strokes)*100):0;
+ const typedWords=S.text.slice(0,S.pos).trim().split(/\s+/).filter(Boolean).length;
+
+ touchStreak();DB.sess++;
+ if(wpm>DB.best&&acc>=85)DB.best=wpm;
+
+ let extra="";
+ if(M==="ders"&&acc>=95){
+  if(!DB.lvl[DB.layout])DB.lvl[DB.layout]={};
+  DB.lvl[DB.layout][LV]=1;
+  extra=LV<11?"<p style='color:var(--ok);font-weight:600'>🎉 Seviye "+(LV+1)+" tamamlandı! Yeni harfler açıldı.</p>":"<p style='color:var(--ok);font-weight:600'>🏆 Tüm harf derslerini bitirdin Elif!</p>";
+ }
+ if(M==="sinav"){
+  const katipNotu=S.lim===180?(typedWords>=90?" (3 dk 90 kelime barajı GEÇİLDİ! ✅)":" (3 dk barajı için "+(90-typedWords)+" kelime kaldı)"):"";
+  extra="<p><b>Yazılan Kelime:</b> "+typedWords+" kelime"+katipNotu+"</p>" +
+        "<p>"+(wpm>=DB.goal&&acc>=90?"🎯 Hedef hızına ulaştın Elif!":"Hedefine "+Math.max(0,DB.goal-wpm)+" WPM kaldı, bir tur daha deneyelim!")+"</p>";
+ }
+
+ save();head();
+ const m=pick(acc>=97?MSG.great:acc>=92?MSG.good:MSG.ok);
+ const r=$("#res");r.style.display="block";
+ r.innerHTML=
+  "<div class='big'>"+wpm+" WPM</div>" +
+  "<p>Doğruluk: <b>%"+acc+"</b> &nbsp;|&nbsp; Doğru Vuruş: <b>"+S.ok+"</b> &nbsp;|&nbsp; Hata: <b>"+S.err+"</b></p>" +
+  "<p class='msg'>"+m+"</p>"+extra+
+  "<div style='display:flex;gap:8px;justify-content:center;flex-wrap:wrap'>" +
+  "<button class='btn pri' id='again'>↻ Bir tur daha</button>" +
+  (M==="ders"&&acc>=95&&LV<11?"<button class='btn' id='nxt'>Sonraki seviye ➔</button>":"") +
+  "</div>";
+
+ $("#again").onclick=newRound;
+ if($("#nxt"))$("#nxt").onclick=()=>{LV++;newRound()};
+ opts();
+ r.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ---------- Oyun: Kelime Avı ---------- */
+const cv=$("#cv"),cx=cv.getContext("2d");let G=null,raf=0;
+const GW=WORDS.filter(w=>w.length>=3&&w.length<=8);
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+
+$("#gStart").onclick=()=>{
+ G={ws:[],score:0,lives:5,cur:null,sp:0,combo:0,run:true,last:performance.now()};
+ $("#gMsg").textContent="Hadi Elif, kelimeleri yere düşmeden yaz!";
+ if(Device.isTouch){
+  $("#gameMobInput").value="";
+  $("#gameMobInput").focus({preventScroll:true});
+ }
+ cancelAnimationFrame(raf);loop(performance.now());
+};
+
+cv.addEventListener("click",()=>{
+ if(G&&G.run&&Device.isTouch)$("#gameMobInput").focus({preventScroll:true});
+});
+
+function loop(now){
+ if(!G||!G.run)return;
+ const dt=Math.min(.05,(now-G.last)/1000);G.last=now;
+ G.sp-=dt;
+ if(G.sp<=0){
+  const w=pick(Math.random()<.35?MOTI.filter(x=>x.length<=8):GW);
+  G.ws.push({w,i:0,x:24+Math.random()*(cv.width-200),y:-12});
+  G.sp=Math.max(.9,2.2-G.score/950);
+ }
+ const v=30+G.score/35;
+ G.ws.forEach(o=>o.y+=v*dt);
+ G.ws=G.ws.filter(o=>{
+  if(o.y>cv.height-10){
+   G.lives--;G.combo=0;playTone('bad');
+   if(G.cur===o)G.cur=null;
+   return false;
+  }
+  return true;
+ });
+
+ cx.clearRect(0,0,cv.width,cv.height);
+ cx.font="bold 26px Consolas,monospace";cx.textBaseline="top";
+ G.ws.forEach(o=>{
+  const a=o.w.slice(0,o.i),b=o.w.slice(o.i);
+  cx.fillStyle=css("--acc");cx.fillText(a,o.x,o.y);
+  cx.fillStyle=G.cur===o?css("--ink"):css("--mut");
+  cx.fillText(b,o.x+cx.measureText(a).width,o.y);
+ });
+
+ cx.font="bold 19px Segoe UI,sans-serif";cx.fillStyle=css("--ink");
+ cx.fillText("Puan: "+G.score+"   Can: "+"♥".repeat(Math.max(0,G.lives))+(G.combo>2?"   🔥 "+G.combo+"x seri!":""),14,10);
+
+ if(G.lives<=0){
+  G.run=false;touchStreak();DB.sess++;save();head();playTone('win');
+  if(Device.isTouch)$("#gameMobInput").blur();
+  $("#gMsg").innerHTML="Oyun bitti! <b>"+G.score+" puan</b> topladın. "+pick(["Harikaydın Elif!","Bir tur daha, rekoru kıracaksın Elif!","Her turda biraz daha hızlanıyorsun Elif!"]);
+  return;
+ }
+ raf=requestAnimationFrame(loop);
+}
+
+function handleGameChar(rawChar){
+ if(!G||!G.run||!rawChar||rawChar.length!==1)return;
+ const c=lc(rawChar);
+ if(!G.cur){
+  const cand=G.ws.filter(o=>o.w[0]===c).sort((a,b)=>b.y-a.y)[0];
+  if(cand)G.cur=cand;
+ }
+ const o=G.cur;
+ if(!o){G.combo=0;playTone('bad');return;}
+ if(o.w[o.i]===c){
+  playTone('ok');o.i++;
+  if(o.i>=o.w.length){
+   G.score+=o.w.length*10+G.combo*2;G.combo++;
+   G.ws=G.ws.filter(x=>x!==o);G.cur=null;
+  }
+ }else{
+  G.combo=0;playTone('bad');
+ }
+}
+
+function gameKey(e){
+ if(!G||!G.run||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key===" ")e.preventDefault();
+ if(document.activeElement===$("#gameMobInput"))return;
+ handleGameChar(e.key);
+}
+
+$("#gameMobInput").addEventListener("input",e=>{
+ const val=e.target.value;
+ if(val&&val.length>0)handleGameChar(val[val.length-1]);
+ e.target.value="";
+});
+
+/* ---------- Üst Kontroller ve Sekmeler ---------- */
+$("#btnLayout").onclick=()=>{
+ DB.layout=DB.layout==="Q"?"F":"Q";
+ LV=0;save();head();buildKeyboard();newRound();
+};
+
+$("#btnSound").onclick=()=>{
+ DB.sound=!DB.sound;
+ save();head();
+ if(DB.sound)playTone('ok');
+};
+
+$("#tabs").onclick=e=>{
+ const b=e.target.closest(".tab");if(!b)return;
+ M=b.dataset.m;
+ document.querySelectorAll("#tabs .tab").forEach(x=>x.classList.toggle("on",x===b));
+ const g=M==="oyun";
+ $("#typeView").style.display=g?"none":"block";
+ $("#game").style.display=g?"block":"none";
+ $("#res").style.display="none";
+ if(G)G.run=false;
+ if(!g)newRound();
+ else{cx.clearRect(0,0,cv.width,cv.height);$("#gMsg").textContent="Başlamak için 'Oyunu başlat' butonuna dokun.";}
+};
+
+$("#quote").textContent=pick(QUOTES);
+Device.detect();
+buildKeyboard();
+head();
+newRound();
+</script>
+</body>
+</html>
