@@ -2,6 +2,8 @@
 
 ## Speedtest CLI
 
+ISS ve konum bilgisi uygulama açılır açılmaz arka planda tespit edilir; test başlatmayı beklemez. Test akışında ağ değişikliği ihtimaline karşı tekrar sorgulanır.
+
 Uygulama önce `PATH` içindeki resmi Ookla `speedtest` komutunu bulup `--version` çıktısıyla doğrular. Bulamazsa Ookla'nın `install.speedtest.net/app/cli/` adresindeki resmi portable paketi indirir. Her hız testi öncesinde bulunan CLI sürümü raporlanır ve resmi kararlı paket URL'si kontrol edilir; kurulu sürüm bilinen resmi paket sürümünden eskiyse uygulama kendi kopyasını günceller. İndirilen uygulama verileri taşınabilir indirme klasöründe değil, kalıcı kullanıcı veri dizininde tutulur: Windows `%LOCALAPPDATA%/OyunAgTesti`, macOS `~/Library/Application Support/OyunAgTesti`, Linux `$XDG_DATA_HOME/oyun-ag-testi` veya `~/.local/share/oyun-ag-testi`. Sistem genelindeki paketlere yönetici izniyle müdahale etmez.
 
 
