@@ -732,7 +732,7 @@ class App:
 
         self.smart = tk.BooleanVar(value=True)
         self.limit = tk.IntVar(value=SMART_LIMIT_KM)
-        self.status_var = tk.StringVar(value="Hazır — başlamak için teste tıkla.")
+        self.status_var = tk.StringVar(value="ISS ve konum uygulama açılırken tespit ediliyor...")
         self.progress_var = tk.DoubleVar(value=0.0)
 
         self._setup_styles()
@@ -753,6 +753,8 @@ class App:
         self.log(f"Sistem: {self.os['pretty']} ({self.os['arch']}) — aile: {self.os['family']}")
         self.root.after(100, self.pump)
         self.load_hw()
+        # ISS bilgisi test butonuna basılmasını beklemeden arka planda alınır.
+        self.root.after(350, self._startup_info)
 
     # ------------------------------------------------------------ STİL
     def _setup_styles(self):
@@ -1279,6 +1281,9 @@ class App:
             self.q.put(("done",))
         threading.Thread(target=run, daemon=True).start()
 
+    def _startup_info(self):
+        threading.Thread(target=self.job_info, daemon=True).start()
+
     # --------------------------------------------------------------- İŞLER
     def job_info(self):
         self.q.put(("status", "ISS ve konum tespit ediliyor..."))
@@ -1303,6 +1308,7 @@ class App:
             self.log("ISS bilgisi alınamadı (internet yok olabilir).")
         sd = get_system_dns()
         self.log("Sistem DNS: " + (", ".join(sd) if sd else "tespit edilemedi"))
+        self.q.put(("status", "ISS ve konum hazır — teste başlayabilirsin."))
 
     def job_ping(self, force_smart=None):
         self.q.put(("clear", self.t_ping))
