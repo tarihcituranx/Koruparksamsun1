@@ -414,6 +414,101 @@ def _as_list(x):
     return x if isinstance(x, list) else ([] if x in (None, "") else [x])
 
 
+def _wifi_band(freq_mhz=None, channel=None):
+    try:
+        freq = int(float(re.search(r"\d+(?:\.\d+)?", str(freq_mhz)).group()))
+        if 2400 <= freq < 2500:
+            return "2.4 GHz"
+        if 4900 <= freq < 5925:
+            return "5 GHz"
+        if 5925 <= freq <= 7125:
+            return "6 GHz"
+    except (AttributeError, TypeError, ValueError):
+        pass
+    try:
+        ch = int(channel)
+        if 1 <= ch <= 14:
+            return "2.4 GHz"
+        if 32 <= ch <= 177:
+            return "5 GHz"
+    except (TypeError, ValueError):
+        pass
+    return "bant bilinmiyor"
+
+
+def _wifi_security_label(raw):
+    value = str(raw or "").upper()
+    if not value.strip():
+        return "Açık ağ", "🔓"
+    versions = [v for v in ("WPA3", "WPA2", "WPA", "WEP") if v in value]
+    if versions:
+        label = "/".join(versions[:2])
+        return label, "🔑"
+    if "OWE" in value:
+        return "Gelişmiş açık (OWE)", "🔓"
+    return "Şifreli", "🔑"
+
+
+def get_wifi_details(osinfo):
+    """Read the active Wi-Fi SSID, security, channel and band without root."""
+    family = osinfo.get("family")
+    result = {"ssid": "", "security": "", "icon": "🔑", "channel": "", "band": ""}
+    if family in ("debian", "rpm", "linux"):
+        # nmcli's active row reports actual security and frequency (including 6 GHz).
+        output = _run(["nmcli", "-t", "-f", "ACTIVE,SSID,CHAN,FREQ,SECURITY", "dev", "wifi"], 8)
+        for row in output.splitlines():
+            fields = row.split(":", 4)
+            if len(fields) >= 5 and fields[0].strip().lower() in ("yes", "*"):
+                result["ssid"] = fields[1].strip()
+                result["channel"] = fields[2].strip()
+                result["band"] = _wifi_band(fields[3], fields[2])
+                result["security"], result["icon"] = _wifi_security_label(fields[4])
+                return result
+    elif family == "macos":
+        airport = "/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport"
+        output = _run([airport, "-I"], 8)
+        m = re.search(r"^\s*SSID:\s*(.+)$", output, re.M)
+        c = re.search(r"^\s*channel:\s*(\d+)", output, re.M)
+        sec = re.search(r"^\s*link auth:\s*(.+)$", output, re.M)
+        if m:
+            result["ssid"] = m.group(1).strip()
+            result["channel"] = c.group(1) if c else ""
+            result["band"] = _wifi_band(channel=result["channel"])
+            result["security"], result["icon"] = _wifi_security_label(sec.group(1) if sec else "")
+            return result
+    elif family == "windows":
+        output = _run(["netsh", "wlan", "show", "interfaces"], 8)
+        def field(*labels):
+            for label in labels:
+                m = re.search(r"^\s*" + label + r"\s*:\s*(.+)$", output, re.M | re.I)
+                if m:
+                    return m.group(1).strip()
+            return ""
+        result["ssid"] = field("SSID")
+        result["channel"] = field("Channel", "Kanal")
+        auth = field("Authentication", "Kimlik doğrulaması", "Kimlik Doğrulaması")
+        if result["ssid"]:
+            result["security"], result["icon"] = _wifi_security_label(auth)
+            result["band"] = _wifi_band(channel=result["channel"])
+            return result
+    return None
+
+
+def wifi_summary(details):
+    if not details:
+        return "Wi-Fi ayrıntısı alınamadı"
+    ssid = details.get("ssid") or "SSID bilinmiyor"
+    if len(ssid) > 28:
+        ssid = ssid[:25] + "…"
+    channel = details.get("channel")
+    parts = [f"{details.get('icon', '')} {ssid}", details.get("security", "")]
+    if channel:
+        parts.append(f"Kanal {channel}")
+    if details.get("band"):
+        parts.append(details["band"])
+    return " • ".join(x for x in parts if x)
+
+
 def get_hardware(osinfo):
     """Ek paket gerektirmez: sadece işletim sisteminin kendi araçlarını kullanır.
     -> ([(etiket, değer), ...], conn_type)"""
@@ -495,9 +590,12 @@ def get_hardware(osinfo):
         rows.append(("Sistem diski", f"{_gb(du.total)} toplam, {_gb(du.free)} boş"))
     except Exception as e:
         rows.append(("Uyarı", f"Donanım bilgisinin bir kısmı alınamadı: {e}"))
+    wifi = get_wifi_details(osinfo) if conn == "Wi-Fi" else None
+    if wifi:
+        rows.append(("Wi-Fi bağlantısı", wifi_summary(wifi)))
     if conn == "Wi-Fi":
         rows.append(("İpucu", "Wi-Fi kullanıyorsun: kablo (Ethernet) ping ve jitter'ı genelde belirgin düşürür."))
-    return rows, conn
+    return rows, conn, wifi
 
 
 def is_private(ip):
@@ -1252,9 +1350,9 @@ class App:
 
     def load_hw(self):
         def work():
-            rows, conn = get_hardware(self.os)
+            rows, conn, wifi = get_hardware(self.os)
             txt = "\n".join(f"{k:<16}{v}" for k, v in rows)
-            self.q.put(("hw", txt, conn))
+            self.q.put(("hw", txt, conn, wifi))
             self.report.extend(f"HW {k}: {v}" for k, v in rows)
         threading.Thread(target=work, daemon=True).start()
 
@@ -1281,11 +1379,11 @@ class App:
                         if tv.exists(iid):
                             tv.move(iid, "", i)
                 elif kind == "hw":
-                    txt, conn = a
+                    txt, conn, wifi = a
                     self._set_text(self.hw_box, txt)
                     if conn == "Wi-Fi":
                         self.env_badge.configure(
-                            text=f"{self.os['pretty']} • Wi-Fi bağlı (kablo önerilir)",
+                            text=f"{self.os['pretty']} • Wi-Fi • {wifi_summary(wifi)}",
                             fg=THEME["warn"]
                         )
                     elif conn:
