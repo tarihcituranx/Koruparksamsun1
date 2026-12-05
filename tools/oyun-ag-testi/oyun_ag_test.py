@@ -4,7 +4,8 @@
 Oyun Ağ Testi - Windows / macOS / Linux / FreeBSD
   * İşletim sistemini tespit eder
   * Ookla Speedtest CLI (resmi) kurar (portable, yönetici yetkisi gerekmez)
-  * Oyun sunucularına ping, DNS sunucu karşılaştırması, ISS tespiti, hız testi
+  * Temel (son kullanıcı) ve Gelişmiş test modlarıyla modern koyu arayüz
+  * Oyun sunucularına ping, DNS karşılaştırması, ISS tespiti, ağ engel analizi, hız testi
 Sadece Python 3.8+ ve tkinter gerekir (ek paket yok).
 """
 import os, sys, platform, shutil, subprocess, socket, struct, random, time
@@ -17,8 +18,6 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 # ----------------------------------------------------------------- AYARLAR
-# (ad, adres, enlem, boylam)
-# enlem=None -> konum belirsiz / anycast: akıllı filtre bunları ASLA atlamaz
 IST = (41.01, 28.98)
 FRA = (50.11, 8.68)
 DEFAULT_PING_TARGETS = [
@@ -62,7 +61,7 @@ DEFAULT_PING_TARGETS = [
     ("Epic - Tokyo", "ping-tok.ds.on.epicgames.com", 35.68, 139.69),
     ("Epic - Sidney", "ping-syd.ds.on.epicgames.com", -33.87, 151.21),
 ]
-SMART_LIMIT_KM = 4500   # bu mesafeden uzak (konumu bilinen) hedefler akıllı filtrede atlanır
+SMART_LIMIT_KM = 4500
 PING_COUNT = 5
 
 DNS_SERVERS = [
@@ -79,11 +78,23 @@ LOGO_DATA_BASE_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksa
 
 ST_VERSION = "1.2.0"
 ST_BASE = "https://install.speedtest.net/app/cli/"
-APP_DIR = Path.home() / ".oyun_ag_test"
+
+
+def persistent_data_dir():
+    """Per-user data location that survives app updates/removal of the download."""
+    if os.name == "nt":
+        root = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+        return Path(root) / "OyunAgTesti" if root else Path.home() / "AppData" / "Local" / "OyunAgTesti"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "OyunAgTesti"
+    root = os.environ.get("XDG_DATA_HOME")
+    return (Path(root) if root else Path.home() / ".local" / "share") / "oyun-ag-testi"
+
+
+APP_DIR = persistent_data_dir()
 BIN_DIR = APP_DIR / "bin"
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
-# Resmi paket yöneticisi komutları (portable kurulum yerine istenirse)
 PKG_COMMANDS = {
     "macos": "brew tap teamookla/speedtest\nbrew update\n"
              "brew install speedtest --force",
@@ -98,6 +109,32 @@ PKG_COMMANDS = {
     "windows": "winget install Ookla.Speedtest.CLI",
     "linux": "# Dağıtımına uygun paket yöneticisini kullan veya portable kurulumu seç.",
 }
+
+# ------------------------------------------------------------------ TEMA
+THEME = {
+    "bg": "#0f172a",
+    "surface": "#1e293b",
+    "surface_alt": "#263449",
+    "border": "#334155",
+    "text": "#f1f5f9",
+    "muted": "#94a3b8",
+    "accent": "#3b82f6",
+    "accent_hover": "#2563eb",
+    "accent_soft": "#1d4ed8",
+    "success": "#22c55e",
+    "warn": "#f59e0b",
+    "danger": "#ef4444",
+    "row_even": "#1e293b",
+    "row_odd": "#172033",
+}
+
+
+def ui_font(size=10, weight="normal", mono=False):
+    if mono:
+        family = "Consolas" if os.name == "nt" else ("Menlo" if sys.platform == "darwin" else "DejaVu Sans Mono")
+    else:
+        family = "Segoe UI" if os.name == "nt" else ("Helvetica Neue" if sys.platform == "darwin" else "DejaVu Sans")
+    return (family, size, weight)
 
 
 # ------------------------------------------------------------- SİSTEM BİLGİSİ
@@ -148,11 +185,11 @@ def portable_url(osinfo):
         else:
             return None
         return f"{ST_BASE}ookla-speedtest-{v}-linux-{arch}.tgz"
-    return None  # FreeBSD: sadece .pkg
+    return None
 
 
 def http_get(url, timeout=10):
-    req = urllib.request.Request(url, headers={"User-Agent": "oyun-ag-testi/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "oyun-ag-testi/2.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -164,7 +201,10 @@ def _valid_ping_host(host):
         ipaddress.ip_address(host)
         return True
     except ValueError:
-        return bool(re.fullmatch(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", host))
+        return bool(re.fullmatch(
+            r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?",
+            host
+        ))
 
 
 def load_ping_targets():
@@ -270,7 +310,7 @@ def get_system_dns():
                 out.append(p[1])
     except OSError:
         pass
-    if out == ["127.0.0.53"]:  # systemd-resolved stub: gerçek (upstream) DNS'i bul
+    if out == ["127.0.0.53"]:
         try:
             up = []
             for line in open("/run/systemd/resolve/resolv.conf", encoding="utf-8"):
@@ -280,7 +320,7 @@ def get_system_dns():
             out = up or out
         except OSError:
             pass
-    if not out:  # Windows ve resolv.conf olmayan sistemler
+    if not out:
         try:
             r = subprocess.run(["nslookup", "-type=A", "example.com"], capture_output=True,
                                text=True, timeout=8, creationflags=NO_WINDOW)
@@ -312,7 +352,7 @@ def _as_list(x):
 
 def get_hardware(osinfo):
     """Ek paket gerektirmez: sadece işletim sisteminin kendi araçlarını kullanır.
-    -> [(etiket, değer), ...]"""
+    -> ([(etiket, değer), ...], conn_type)"""
     f = osinfo["family"]
     rows = [("İşletim sistemi", f"{osinfo['pretty']} ({osinfo['arch']})")]
     conn = None
@@ -359,7 +399,7 @@ def get_hardware(osinfo):
             rows.append(("RAM", _gb(int(_run(["sysctl", "-n", "hw.physmem"]) or 0))))
             m = re.search(r"vgapci\d+.*?device\s*=\s*'([^']+)'", _run(["pciconf", "-lv"]), re.S)
             rows.append(("Ekran kartı", m.group(1) if m else "tespit edilemedi"))
-        else:  # linux
+        else:
             try:
                 ci = open("/proc/cpuinfo", encoding="utf-8").read()
                 name = re.search(r"model name\s*:\s*(.+)", ci)
@@ -393,7 +433,7 @@ def get_hardware(osinfo):
         rows.append(("Uyarı", f"Donanım bilgisinin bir kısmı alınamadı: {e}"))
     if conn == "Wi-Fi":
         rows.append(("İpucu", "Wi-Fi kullanıyorsun: kablo (Ethernet) ping ve jitter'ı genelde belirgin düşürür."))
-    return rows
+    return rows, conn
 
 
 def is_private(ip):
@@ -412,11 +452,20 @@ def quality(mn, av, loss_pct):
     return q
 
 
+def quality_tag(mn, av, loss_pct):
+    if loss_pct >= 50 or mn >= 130:
+        return "bad"
+    if mn < 40 and loss_pct == 0 and (av - mn) <= 40:
+        return "good"
+    if mn < 80 and loss_pct == 0:
+        return "ok"
+    return "mid"
+
+
 def check_network(family):
     """Kafe/otel/okul ağlarındaki tipik engelleri tespit eder. -> [(ok|warn|fail, ad, açıklama)]"""
     res = []
     add = lambda st, n, d: res.append((st, n, d))
-    # 1) captive portal (giriş sayfası)
     try:
         c = http.client.HTTPConnection("connectivitycheck.gstatic.com", 80, timeout=6)
         c.request("GET", "/generate_204", headers={"User-Agent": "Mozilla/5.0"})
@@ -424,53 +473,45 @@ def check_network(family):
         loc = r.getheader("Location", "")
         c.close()
         if r.status == 204:
-            add("ok", "Giriş sayfası (captive portal)", "yok, HTTP doğrudan açık")
+            add("ok", "Giriş sayfası (captive portal)", "Yok, HTTP doğrudan açık")
         else:
             add("fail", "Giriş sayfası (captive portal)",
-                f"büyük ihtimalle VAR (HTTP {r.status} {loc}). Önce tarayıcıdan ağın giriş sayfasını geç")
+                f"Büyük ihtimalle VAR (HTTP {r.status} {loc}). Önce tarayıcıdan giriş sayfasını geç")
     except Exception as e:
-        add("fail", "HTTP erişimi", f"kurulamadı ({type(e).__name__}): ağ HTTP'yi engelliyor veya internet yok")
-    # 2) HTTPS
+        add("fail", "HTTP erişimi", f"Kurulamadı ({type(e).__name__}): ağ HTTP'yi engelliyor veya internet yok")
     try:
         http_get("https://www.cloudflare.com/cdn-cgi/trace", 6)
-        add("ok", "HTTPS (TLS)", "çalışıyor")
+        add("ok", "HTTPS (TLS)", "Çalışıyor")
     except Exception as e:
         why = getattr(e, "reason", e)
         if isinstance(why, ssl.SSLCertVerificationError):
-            add("warn", "HTTPS (TLS)", "sertifika doğrulanamadı: ağ HTTPS'i denetliyor olabilir "
-                                       "(ya da bu sistemde kök sertifikalar eksik)")
+            add("warn", "HTTPS (TLS)", "Sertifika doğrulanamadı: ağ HTTPS'i denetliyor olabilir")
         else:
-            add("fail", "HTTPS (TLS)", f"kurulamadı ({type(why).__name__})")
-    # 3) ICMP
+            add("fail", "HTTPS (TLS)", f"Kurulamadı ({type(why).__name__})")
     times, _ = run_ping(family, "1.1.1.1")
     if times:
-        add("ok", "ICMP (ping)", f"çalışıyor (1.1.1.1 en iyi {min(times):.0f} ms)")
+        add("ok", "ICMP (ping)", f"Çalışıyor (1.1.1.1 en iyi {min(times):.0f} ms)")
     else:
-        add("warn", "ICMP (ping)", "yanıt yok: ağ ping'i engelliyor olabilir. Ping tablosu TCP yedeğiyle ölçmeyi dener")
-    # 4) dış DNS (UDP 53)
+        add("warn", "ICMP (ping)", "Yanıt yok: ağ ping'i engelliyor olabilir (TCP yedeği denenir)")
     okdns = [ip for ip in ("1.1.1.1", "8.8.8.8", "9.9.9.9") if dns_query_time(ip, "example.com", 1.5) is not None]
     if okdns:
-        add("ok", "Dış DNS (UDP 53)", "erişilebilir: " + ", ".join(okdns))
-        # 5) DNS müdahalesi: var olmayan/ayrılmış bir adrese sorgu atınca cevap geliyorsa ağ DNS'i yakalıyor demektir
+        add("ok", "Dış DNS (UDP 53)", "Erişilebilir: " + ", ".join(okdns))
         if dns_query_time("192.0.2.53", "example.com", 1.5) is not None:
-            add("warn", "DNS müdahalesi", "VAR: ağ, DNS sorgularını kendi sunucusuna yönlendiriyor. "
-                                          "DNS karşılaştırması gerçek sunucuları değil ağın kendisini ölçüyor olabilir")
+            add("warn", "DNS müdahalesi", "VAR: ağ DNS sorgularını kendi sunucusuna yönlendiriyor")
         else:
-            add("ok", "DNS müdahalesi", "yok")
+            add("ok", "DNS müdahalesi", "Yok")
     else:
-        add("fail", "Dış DNS (UDP 53)", "engelli: yalnızca ağın verdiği DNS ile çalışabilirsin")
-    # 6) oyun servislerine TCP 443
+        add("fail", "Dış DNS (UDP 53)", "Engelli: yalnızca ağın verdiği DNS ile çalışabilirsin")
     for host in ("www.epicgames.com", "www.riotgames.com"):
         try:
             socket.create_connection((host, 443), timeout=4).close()
-            add("ok", f"TCP 443 → {host}", "erişilebilir")
+            add("ok", f"TCP 443 → {host}", "Erişilebilir")
         except OSError as e:
-            add("fail", f"TCP 443 → {host}", f"erişilemiyor ({type(e).__name__}): servis veya kategori engelli olabilir")
+            add("fail", f"TCP 443 → {host}", f"Erişilemiyor ({type(e).__name__})")
     return res
 
 
 def tcp_ping(host, port=443, n=PING_COUNT):
-    """'ping' komutu olmayan sistemler için yedek (sadece TCP erişilebilir hedeflerde çalışır)."""
     out = []
     for _ in range(n):
         try:
@@ -491,7 +532,6 @@ def haversine(la1, lo1, la2, lo2):
 
 
 def run_trace(family, host):
-    """-> (hops [(no, ip, ms|None)], hata). Windows: tracert, diğerleri: traceroute."""
     if family == "windows":
         cmd = ["tracert", "-d", "-h", "20", "-w", "1000", host]
     else:
@@ -523,7 +563,6 @@ def ping_cmd(family, host):
 
 
 def run_ping(family, host):
-    """-> (times_ms list, hata mesajı veya None). Yerel dilden bağımsız ayrıştırma."""
     try:
         r = subprocess.run(ping_cmd(family, host), capture_output=True, timeout=30,
                            creationflags=NO_WINDOW)
@@ -556,7 +595,7 @@ def dns_query_time(server, domain, timeout=2.0):
         dt = (time.perf_counter() - t0) * 1000
         if len(data) < 12 or struct.unpack(">H", data[:2])[0] != tid:
             return None
-        if (data[3] & 0x0F) != 0:  # RCODE
+        if (data[3] & 0x0F) != 0:
             return None
         return dt
     except OSError:
@@ -577,19 +616,29 @@ def _is_ookla(path):
 
 def find_speedtest():
     exe = "speedtest.exe" if os.name == "nt" else "speedtest"
+    w = shutil.which("speedtest")
+    if w and _is_ookla(w):
+        return w
     local = BIN_DIR / exe
     if local.exists() and _is_ookla(local):
         return str(local)
-    w = shutil.which("speedtest")
-    if w and _is_ookla(w):   # speedtest-cli (python) gibi gayriresmi olanları eler
-        return w
     return None
+
+
+def speedtest_version(path):
+    try:
+        r = subprocess.run([str(path), "--version"], capture_output=True, text=True,
+                           timeout=10, creationflags=NO_WINDOW)
+        m = re.search(r"Speedtest by Ookla\s+([0-9]+(?:\.[0-9]+)+)", r.stdout + r.stderr, re.I)
+        return m.group(1) if m else "bilinmiyor"
+    except Exception:
+        return "bilinmiyor"
 
 
 def install_speedtest(osinfo, log):
     url = portable_url(osinfo)
     if not url:
-        log("Bu sistem için portable paket yok. 'Paket komutları' butonuna bak.")
+        log("Bu sistem için portable paket yok. Gelişmiş > Hız sekmesindeki 'Paket komutları' butonuna bak.")
         return None
     log(f"İndiriliyor: {url}")
     BIN_DIR.mkdir(parents=True, exist_ok=True)
@@ -606,7 +655,32 @@ def install_speedtest(osinfo, log):
     if exe.exists():
         exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     log(f"Kuruldu: {exe}")
-    return find_speedtest()
+    return str(exe) if exe.exists() and _is_ookla(exe) else None
+
+
+def check_speedtest_update(path, osinfo, log):
+    """Check the installed Ookla version against the official stable package URL."""
+    version = speedtest_version(path)
+    log(f"Sistemde Ookla Speedtest CLI bulundu: {version} ({path})")
+    # Ookla publishes OS archives under a stable versioned URL. Confirm that the
+    # official package for this platform is reachable before considering an update.
+    url = portable_url(osinfo)
+    if not url:
+        log("Bu işletim sistemi için resmi portable güncelleme paketi yok; bulunan CLI kullanılacak.")
+        return path
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "oyun-ag-testi/2.0"})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            if response.status == 200:
+                current = re.match(r"([0-9]+(?:\.[0-9]+)*)", version)
+                if current and tuple(map(int, current.group(1).split("."))) < tuple(map(int, ST_VERSION.split("."))):
+                    log(f"Ookla resmi paketinde {ST_VERSION} bulundu; kullanıcı dizinine güncelleniyor.")
+                    managed = install_speedtest(osinfo, log)
+                    return managed or path
+                log(f"Resmi Ookla kararlı paket kaynağı erişilebilir ({ST_VERSION}); mevcut CLI korunuyor.")
+    except Exception as exc:
+        log(f"Ookla resmi güncelleme kontrolü yapılamadı ({exc}); mevcut CLI kullanılacak.")
+    return path
 
 
 def run_speedtest(path):
@@ -634,65 +708,470 @@ class App:
         self.q = queue.Queue()
         self.busy = False
         self.report = []
-        self.me = None   # (enlem, boylam)
-        root.title("Oyun Ağ Testi")
-        root.geometry("920x700")
-
-        self.smart = tk.BooleanVar(value=False)
-        self.limit = tk.IntVar(value=SMART_LIMIT_KM)
-
-        nb = ttk.Notebook(root)
-        nb.pack(fill="both", expand=True, padx=8, pady=(8, 0))
-        self.t_info = self._tab(nb, "Ana Menü", None)
-        self.t_ping = self._tab(nb, "Ping", ("Hedef", "Adres", "Mesafe", "Ort (ms)", "Min", "Max", "Kayıp", "Kalite"))
-        self.t_dns = self._tab(nb, "DNS", ("Sunucu", "Adres", "Ort (ms)", "En iyi", "Başarısız"))
-        self.t_speed = self._tab(nb, "Hız", ("Değer", "Sonuç"))
-        self.nb = nb
-
-        # --- Ana menü: donanım kartı + test butonları + günlük
-        hw = ttk.LabelFrame(self.t_info, text=" Bu bilgisayar ", padding=6)
-        hw.pack(fill="x")
-        hw_content = ttk.Frame(hw)
-        hw_content.pack(fill="x")
-        self.hw_box = tk.Text(hw_content, height=9, wrap="word", state="disabled")
-        self.hw_box.pack(side="left", fill="x", expand=True)
-        self.logo_label = ttk.Label(hw_content)
-        self.logo_label.pack(side="right", padx=10, anchor="n")
+        self.me = None
         self.logo_photo = None
-        self._set_text(self.hw_box, "Donanım bilgisi toplanıyor...")
+        self.mode = "basic"
+        self.action_buttons = []
+        self.summary_data = {
+            "best_ping": None,
+            "best_ping_name": "",
+            "download": None,
+            "upload": None,
+            "jitter": None,
+            "loss": None,
+            "net_fails": 0,
+            "net_warns": 0,
+            "isp": "",
+            "loc": "",
+        }
 
-        menu = ttk.LabelFrame(self.t_info, text=" Testler ", padding=6)
-        menu.pack(fill="x", pady=6)
-        self.btn_all = ttk.Button(menu, text="▶ Hepsini çalıştır",
-                                  command=lambda: self.start(self.job_all))
-        self.btn_all.grid(row=0, column=0, padx=3, sticky="ew")
-        for i, (txt, fn, tab) in enumerate((("Ping testi", self.job_ping, 1),
-                                            ("DNS testi", self.job_dns, 2),
-                                            ("Hız testi", self.job_speed, 3)), 1):
-            ttk.Button(menu, text=txt,
-                       command=lambda f=fn, t=tab: (self.nb.select(t), self.start(f))
-                       ).grid(row=0, column=i, padx=3, sticky="ew")
-        ttk.Button(menu, text="Yol analizi (seçili hedef)", command=self.trace_selected
-                   ).grid(row=0, column=4, padx=3, sticky="ew")
-        ttk.Button(menu, text="Donanımı yenile", command=self.load_hw).grid(row=1, column=0, padx=3, pady=4, sticky="ew")
-        ttk.Checkbutton(menu, text="Mesafe filtresi: uzakları atla (km):",
-                        variable=self.smart).grid(row=1, column=1, columnspan=2, sticky="e")
-        ttk.Spinbox(menu, from_=500, to=20000, increment=500, width=6,
-                    textvariable=self.limit).grid(row=1, column=3, sticky="w")
-        ttk.Button(menu, text="Raporu kopyala", command=self.copy_report).grid(row=1, column=4, padx=3, sticky="ew")
-        ttk.Button(menu, text="Engel tespiti", command=lambda: self.start(self.job_net)
-                   ).grid(row=1, column=5, padx=3, sticky="ew")
-        ttk.Button(menu, text="Paket komutları", command=self.show_pkg).grid(row=0, column=5, padx=3, sticky="ew")
-        for c in range(6):
-            menu.columnconfigure(c, weight=1)
+        root.title("Oyun Ağ Testi")
+        root.geometry("1020x720")
+        root.minsize(860, 620)
+        root.configure(bg=THEME["bg"])
 
-        self.status = tk.StringVar(value="Hazır")
-        ttk.Label(root, textvariable=self.status, anchor="w", padding=6).pack(fill="x")
-        self.log_box = tk.Text(self.t_info, height=8, wrap="word", state="disabled")
-        self.log_box.pack(fill="both", expand=True)
+        self.smart = tk.BooleanVar(value=True)
+        self.limit = tk.IntVar(value=SMART_LIMIT_KM)
+        self.status_var = tk.StringVar(value="Hazır — başlamak için teste tıkla.")
+        self.progress_var = tk.DoubleVar(value=0.0)
+
+        self._setup_styles()
+        self._build_header()
+
+        # Ana içerik alanı (Temel veya Gelişmiş ekranı gösterir)
+        self.content = tk.Frame(root, bg=THEME["bg"])
+        self.content.pack(fill="both", expand=True, padx=18, pady=(12, 8))
+
+        self.basic_frame = tk.Frame(self.content, bg=THEME["bg"])
+        self.adv_frame = tk.Frame(self.content, bg=THEME["bg"])
+
+        self._build_basic_view()
+        self._build_advanced_view()
+        self._build_footer()
+
+        self.switch_mode("basic")
         self.log(f"Sistem: {self.os['pretty']} ({self.os['arch']}) — aile: {self.os['family']}")
         self.root.after(100, self.pump)
         self.load_hw()
+
+    # ------------------------------------------------------------ STİL
+    def _setup_styles(self):
+        st = ttk.Style(self.root)
+        try:
+            st.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        st.configure(".", background=THEME["bg"], foreground=THEME["text"], font=ui_font(10))
+        st.configure("TFrame", background=THEME["bg"])
+        st.configure("Card.TFrame", background=THEME["surface"])
+        st.configure("TLabel", background=THEME["bg"], foreground=THEME["text"])
+        st.configure("Card.TLabel", background=THEME["surface"], foreground=THEME["text"])
+        st.configure("Muted.TLabel", background=THEME["surface"], foreground=THEME["muted"], font=ui_font(9))
+
+        # Birincil vurgu butonu
+        st.configure(
+            "Primary.TButton",
+            background=THEME["accent"], foreground="#ffffff",
+            font=ui_font(11, "bold"), padding=(18, 10), borderwidth=0, focusthickness=0
+        )
+        st.map(
+            "Primary.TButton",
+            background=[("active", THEME["accent_hover"]), ("disabled", THEME["border"])],
+            foreground=[("disabled", THEME["muted"])]
+        )
+
+        # İkincil koyu buton
+        st.configure(
+            "Secondary.TButton",
+            background=THEME["surface_alt"], foreground=THEME["text"],
+            font=ui_font(9, "bold"), padding=(12, 7), borderwidth=0, focusthickness=0
+        )
+        st.map(
+            "Secondary.TButton",
+            background=[("active", THEME["border"]), ("disabled", THEME["surface"])],
+            foreground=[("disabled", THEME["muted"])]
+        )
+
+        # Mod değiştirme butonları
+        st.configure(
+            "NavActive.TButton",
+            background=THEME["accent"], foreground="#ffffff",
+            font=ui_font(9, "bold"), padding=(14, 7), borderwidth=0, focusthickness=0
+        )
+        st.map("NavActive.TButton", background=[("active", THEME["accent_hover"])])
+
+        st.configure(
+            "NavIdle.TButton",
+            background=THEME["surface_alt"], foreground=THEME["muted"],
+            font=ui_font(9, "bold"), padding=(14, 7), borderwidth=0, focusthickness=0
+        )
+        st.map(
+            "NavIdle.TButton",
+            background=[("active", THEME["border"])],
+            foreground=[("active", THEME["text"])]
+        )
+
+        # Notebook (Gelişmiş alt sekmeler)
+        st.configure("Dark.TNotebook", background=THEME["bg"], borderwidth=0, tabmargins=[0, 0, 0, 0])
+        st.configure(
+            "Dark.TNotebook.Tab",
+            background=THEME["surface"], foreground=THEME["muted"],
+            font=ui_font(9, "bold"), padding=(14, 8), borderwidth=0
+        )
+        st.map(
+            "Dark.TNotebook.Tab",
+            background=[("selected", THEME["surface_alt"]), ("active", THEME["surface_alt"])],
+            foreground=[("selected", THEME["text"]), ("active", THEME["text"])]
+        )
+
+        # Treeview (tablolar)
+        st.configure(
+            "Dark.Treeview",
+            background=THEME["surface"], fieldbackground=THEME["surface"],
+            foreground=THEME["text"], rowheight=28, borderwidth=0, font=ui_font(9)
+        )
+        st.configure(
+            "Dark.Treeview.Heading",
+            background=THEME["surface_alt"], foreground=THEME["muted"],
+            font=ui_font(9, "bold"), padding=(8, 6), relief="flat"
+        )
+        st.map(
+            "Dark.Treeview",
+            background=[("selected", THEME["accent_soft"])],
+            foreground=[("selected", "#ffffff")]
+        )
+        st.map("Dark.Treeview.Heading", background=[("active", THEME["border"])])
+
+        # Progressbar
+        st.configure(
+            "Modern.Horizontal.TProgressbar",
+            troughcolor=THEME["surface_alt"], background=THEME["accent"],
+            bordercolor=THEME["surface_alt"], lightcolor=THEME["accent"], darkcolor=THEME["accent"],
+            thickness=8
+        )
+
+        # Checkbutton & Spinbox
+        st.configure(
+            "Dark.TCheckbutton",
+            background=THEME["surface"], foreground=THEME["text"], font=ui_font(9)
+        )
+        st.map("Dark.TCheckbutton", background=[("active", THEME["surface"])])
+        st.configure(
+            "Dark.TSpinbox",
+            fieldbackground=THEME["bg"], background=THEME["surface_alt"],
+            foreground=THEME["text"], arrowcolor=THEME["text"], borderwidth=1
+        )
+
+    def _card(self, parent, pad=14):
+        outer = tk.Frame(parent, bg=THEME["border"], padx=1, pady=1)
+        inner = tk.Frame(outer, bg=THEME["surface"], padx=pad, pady=pad)
+        inner.pack(fill="both", expand=True)
+        return outer, inner
+
+    def _register_btn(self, btn):
+        self.action_buttons.append(btn)
+        return btn
+
+    # ------------------------------------------------------------ ÜST ŞERİT
+    def _build_header(self):
+        hdr = tk.Frame(self.root, bg=THEME["surface"], padx=18, pady=12)
+        hdr.pack(fill="x")
+        tk.Frame(self.root, bg=THEME["border"], height=1).pack(fill="x")
+
+        # Sol: Başlık + sistem/bağlantı özeti
+        left = tk.Frame(hdr, bg=THEME["surface"])
+        left.pack(side="left", fill="y")
+        tk.Label(left, text="Oyun Ağ Testi", bg=THEME["surface"], fg=THEME["text"],
+                 font=ui_font(15, "bold")).pack(anchor="w")
+        self.env_badge = tk.Label(
+            left, text=f"{self.os['pretty']} • Donanım taranıyor...",
+            bg=THEME["surface"], fg=THEME["muted"], font=ui_font(9)
+        )
+        self.env_badge.pack(anchor="w", pady=(2, 0))
+
+        # Sağ: ISS bilgisi + logo
+        right = tk.Frame(hdr, bg=THEME["surface"])
+        right.pack(side="right", fill="y")
+        self.logo_label = tk.Label(right, bg=THEME["surface"])
+        self.logo_label.pack(side="right", padx=(10, 0))
+        isp_box = tk.Frame(right, bg=THEME["surface"])
+        isp_box.pack(side="right")
+        self.isp_title = tk.Label(isp_box, text="ISS bekleniyor", bg=THEME["surface"],
+                                  fg=THEME["text"], font=ui_font(9, "bold"), anchor="e")
+        self.isp_title.pack(anchor="e")
+        self.isp_sub = tk.Label(isp_box, text="Test başlatıldığında tespit edilir",
+                                bg=THEME["surface"], fg=THEME["muted"], font=ui_font(8), anchor="e")
+        self.isp_sub.pack(anchor="e")
+
+        # Orta: Mod anahtarı (Temel / Gelişmiş)
+        nav = tk.Frame(hdr, bg=THEME["surface_alt"], padx=3, pady=3)
+        nav.pack(side="right", padx=24)
+        self.nav_basic = ttk.Button(nav, text="Temel Testler", style="NavActive.TButton",
+                                    command=lambda: self.switch_mode("basic"))
+        self.nav_basic.pack(side="left", padx=(0, 3))
+        self.nav_adv = ttk.Button(nav, text="Gelişmiş Testler", style="NavIdle.TButton",
+                                  command=lambda: self.switch_mode("advanced"))
+        self.nav_adv.pack(side="left")
+
+    def switch_mode(self, mode):
+        self.mode = mode
+        if mode == "basic":
+            self.adv_frame.pack_forget()
+            self.basic_frame.pack(fill="both", expand=True)
+            self.nav_basic.configure(style="NavActive.TButton")
+            self.nav_adv.configure(style="NavIdle.TButton")
+        else:
+            self.basic_frame.pack_forget()
+            self.adv_frame.pack(fill="both", expand=True)
+            self.nav_basic.configure(style="NavIdle.TButton")
+            self.nav_adv.configure(style="NavActive.TButton")
+
+    # ------------------------------------------------------- TEMEL TESTLER
+    def _build_basic_view(self):
+        # 1) Hero kartı: tek tuşla hızlı test
+        hero_out, hero = self._card(self.basic_frame, pad=18)
+        hero_out.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(hero, bg=THEME["surface"])
+        top_row.pack(fill="x")
+        txt_col = tk.Frame(top_row, bg=THEME["surface"])
+        txt_col.pack(side="left", fill="x", expand=True)
+        tk.Label(txt_col, text="Bağlantının oyun performansını tek tıkla ölç",
+                 bg=THEME["surface"], fg=THEME["text"], font=ui_font(13, "bold")).pack(anchor="w")
+        tk.Label(
+            txt_col,
+            text="Yakın oyun sunucularına ping, ağ engel kontrolü ve hız testi otomatik çalışır.",
+            bg=THEME["surface"], fg=THEME["muted"], font=ui_font(9)
+        ).pack(anchor="w", pady=(3, 0))
+
+        self.btn_quick = self._register_btn(ttk.Button(
+            top_row, text="▶  Hızlı Testi Başlat", style="Primary.TButton",
+            command=lambda: self.start(self.job_quick)
+        ))
+        self.btn_quick.pack(side="right", padx=(12, 0))
+
+        # İlerleme çubuğu
+        self.progress = ttk.Progressbar(
+            hero, orient="horizontal", mode="determinate", maximum=100,
+            variable=self.progress_var, style="Modern.Horizontal.TProgressbar"
+        )
+        self.progress.pack(fill="x", pady=(14, 4))
+        tk.Label(hero, textvariable=self.status_var, bg=THEME["surface"],
+                 fg=THEME["muted"], font=ui_font(9)).pack(anchor="w")
+
+        # 2) 4 özet metrik kartı
+        cards_row = tk.Frame(self.basic_frame, bg=THEME["bg"])
+        cards_row.pack(fill="x", pady=(0, 12))
+        for i in range(4):
+            cards_row.columnconfigure(i, weight=1, uniform="cards")
+
+        self.card_ping = self._metric_card(cards_row, 0, "EN İYİ OYUN PİNGİ", "—", "Henüz ölçülmedi")
+        self.card_dl = self._metric_card(cards_row, 1, "İNDİRME HIZI", "—", "Ookla Speedtest")
+        self.card_ul = self._metric_card(cards_row, 2, "YÜKLEME HIZI", "—", "Jitter: —")
+        self.card_verdict = self._metric_card(cards_row, 3, "GENEL DURUM", "Hazır", "Test bekleniyor")
+
+        # 3) Öne çıkan oyun sunucuları tablosu
+        hi_out, hi = self._card(self.basic_frame, pad=14)
+        hi_out.pack(fill="both", expand=True)
+
+        hi_hdr = tk.Frame(hi, bg=THEME["surface"])
+        hi_hdr.pack(fill="x", pady=(0, 8))
+        tk.Label(hi_hdr, text="Öne Çıkan Oyun Sunucuları", bg=THEME["surface"],
+                 fg=THEME["text"], font=ui_font(11, "bold")).pack(side="left")
+        tk.Label(hi_hdr, text="En düşük ping alan sunucular üstte sıralanır",
+                 bg=THEME["surface"], fg=THEME["muted"], font=ui_font(8)).pack(side="right")
+
+        cols = ("Sunucu", "Ortalama (ms)", "En İyi (ms)", "Kayıp", "Kalite")
+        self.t_quick = ttk.Treeview(hi, columns=cols, show="headings", style="Dark.Treeview", height=8)
+        widths = (280, 110, 110, 80, 160)
+        for c, w in zip(cols, widths):
+            self.t_quick.heading(c, text=c)
+            self.t_quick.column(c, width=w, anchor="w" if c in ("Sunucu", "Kalite") else "center")
+        self._apply_tree_tags(self.t_quick)
+        self.t_quick.pack(fill="both", expand=True)
+
+        # Alt eylem şeridi
+        bot = tk.Frame(self.basic_frame, bg=THEME["bg"])
+        bot.pack(fill="x", pady=(10, 0))
+        ttk.Button(bot, text="Özet Raporu Kopyala", style="Secondary.TButton",
+                   command=self.copy_summary).pack(side="left")
+        ttk.Button(bot, text="Tüm Detaylar (Gelişmiş) →", style="Secondary.TButton",
+                   command=lambda: self.switch_mode("advanced")).pack(side="right")
+
+    def _metric_card(self, parent, col, title, val, sub):
+        out, inner = self._card(parent, pad=14)
+        out.grid(row=0, column=col, sticky="nsew", padx=(0 if col == 0 else 6, 0 if col == 3 else 6))
+        tk.Label(inner, text=title, bg=THEME["surface"], fg=THEME["muted"],
+                 font=ui_font(8, "bold")).pack(anchor="w")
+        v_lbl = tk.Label(inner, text=val, bg=THEME["surface"], fg=THEME["text"],
+                         font=ui_font(20, "bold"))
+        v_lbl.pack(anchor="w", pady=(6, 2))
+        s_lbl = tk.Label(inner, text=sub, bg=THEME["surface"], fg=THEME["muted"],
+                         font=ui_font(8), wraplength=190, justify="left")
+        s_lbl.pack(anchor="w")
+        return (v_lbl, s_lbl)
+
+    def _set_card(self, card, val, sub=None, color=None):
+        v_lbl, s_lbl = card
+        v_lbl.configure(text=val, fg=color or THEME["text"])
+        if sub is not None:
+            s_lbl.configure(text=sub)
+
+    # ---------------------------------------------------- GELİŞMİŞ TESTLER
+    def _build_advanced_view(self):
+        # Üst araç çubuğu
+        top = tk.Frame(self.adv_frame, bg=THEME["bg"])
+        top.pack(fill="x", pady=(0, 8))
+        self._register_btn(ttk.Button(
+            top, text="▶ Tüm Gelişmiş Testleri Çalıştır", style="Primary.TButton",
+            command=lambda: self.start(self.job_all)
+        )).pack(side="left")
+        ttk.Button(top, text="Tam Raporu Kopyala", style="Secondary.TButton",
+                   command=self.copy_report).pack(side="right")
+        ttk.Button(top, text="Paket Komutları", style="Secondary.TButton",
+                   command=self.show_pkg).pack(side="right", padx=(0, 8))
+
+        self.nb = ttk.Notebook(self.adv_frame, style="Dark.TNotebook")
+        self.nb.pack(fill="both", expand=True)
+
+        # --- Sekme 1: Ping & Yol Analizi
+        tab_ping = tk.Frame(self.nb, bg=THEME["bg"], padx=2, pady=8)
+        self.nb.add(tab_ping, text="  Ping & Yol Analizi  ")
+
+        bar_out, bar = self._card(tab_ping, pad=10)
+        bar_out.pack(fill="x", pady=(0, 8))
+        self._register_btn(ttk.Button(
+            bar, text="Ping Testini Başlat", style="Secondary.TButton",
+            command=lambda: self.start(self.job_ping)
+        )).pack(side="left")
+        self._register_btn(ttk.Button(
+            bar, text="Yol Analizi (Seçili Hedef)", style="Secondary.TButton",
+            command=self.trace_selected
+        )).pack(side="left", padx=(8, 0))
+
+        ttk.Spinbox(bar, from_=500, to=20000, increment=500, width=6,
+                    textvariable=self.limit, style="Dark.TSpinbox").pack(side="right")
+        ttk.Checkbutton(
+            bar, text="Mesafe filtresi (km):", variable=self.smart, style="Dark.TCheckbutton"
+        ).pack(side="right", padx=(0, 6))
+
+        ping_cols = ("Hedef", "Adres", "Mesafe", "Ort (ms)", "Min", "Max", "Kayıp", "Kalite")
+        self.t_ping = self._make_tree(tab_ping, ping_cols, (220, 175, 75, 75, 65, 65, 65, 130))
+        self.t_ping.bind("<Double-1>", lambda _e: self.trace_selected())
+
+        # --- Sekme 2: DNS Kıyaslama
+        tab_dns = tk.Frame(self.nb, bg=THEME["bg"], padx=2, pady=8)
+        self.nb.add(tab_dns, text="  DNS Kıyaslama  ")
+
+        dbar_out, dbar = self._card(tab_dns, pad=10)
+        dbar_out.pack(fill="x", pady=(0, 8))
+        self._register_btn(ttk.Button(
+            dbar, text="DNS Testini Başlat", style="Secondary.TButton",
+            command=lambda: self.start(self.job_dns)
+        )).pack(side="left")
+        self.dns_best_lbl = tk.Label(
+            dbar, text="Sistem DNS'i ve 7 genel DNS sunucusu karşılaştırılır",
+            bg=THEME["surface"], fg=THEME["muted"], font=ui_font(9)
+        )
+        self.dns_best_lbl.pack(side="right")
+
+        dns_cols = ("Sunucu", "Adres", "Ort (ms)", "En İyi (ms)", "Başarısız")
+        self.t_dns = self._make_tree(tab_dns, dns_cols, (200, 160, 110, 110, 100))
+
+        # --- Sekme 3: Hız & Ağ Engelleri
+        tab_net = tk.Frame(self.nb, bg=THEME["bg"], padx=2, pady=8)
+        self.nb.add(tab_net, text="  Hız & Ağ Engelleri  ")
+        tab_net.columnconfigure(0, weight=1, uniform="split")
+        tab_net.columnconfigure(1, weight=1, uniform="split")
+        tab_net.rowconfigure(0, weight=1)
+
+        # Sol: Hız testi kartı
+        sp_out, sp = self._card(tab_net, pad=12)
+        sp_out.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        sp_top = tk.Frame(sp, bg=THEME["surface"])
+        sp_top.pack(fill="x", pady=(0, 8))
+        tk.Label(sp_top, text="Ookla Hız Testi", bg=THEME["surface"], fg=THEME["text"],
+                 font=ui_font(10, "bold")).pack(side="left")
+        self._register_btn(ttk.Button(
+            sp_top, text="Hız Testini Başlat", style="Secondary.TButton",
+            command=lambda: self.start(self.job_speed)
+        )).pack(side="right")
+        self.t_speed = self._make_tree(sp, ("Değer", "Sonuç"), (130, 260))
+
+        # Sağ: Ağ engel tespiti kartı
+        en_out, en = self._card(tab_net, pad=12)
+        en_out.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        en_top = tk.Frame(en, bg=THEME["surface"])
+        en_top.pack(fill="x", pady=(0, 8))
+        tk.Label(en_top, text="Ağ Engel Tespiti", bg=THEME["surface"], fg=THEME["text"],
+                 font=ui_font(10, "bold")).pack(side="left")
+        self._register_btn(ttk.Button(
+            en_top, text="Engel Tespiti Yap", style="Secondary.TButton",
+            command=lambda: self.start(self.job_net)
+        )).pack(side="right")
+        self.t_net = self._make_tree(en, ("Durum", "Kontrol", "Detay"), (55, 165, 220))
+
+        # --- Sekme 4: Sistem & Günlük
+        tab_sys = tk.Frame(self.nb, bg=THEME["bg"], padx=2, pady=8)
+        self.nb.add(tab_sys, text="  Sistem & Günlük  ")
+
+        hw_out, hw = self._card(tab_sys, pad=12)
+        hw_out.pack(fill="x", pady=(0, 8))
+        hw_top = tk.Frame(hw, bg=THEME["surface"])
+        hw_top.pack(fill="x", pady=(0, 6))
+        tk.Label(hw_top, text="Bu Bilgisayar (Donanım)", bg=THEME["surface"], fg=THEME["text"],
+                 font=ui_font(10, "bold")).pack(side="left")
+        ttk.Button(hw_top, text="Donanımı Yenile", style="Secondary.TButton",
+                   command=self.load_hw).pack(side="right")
+        self.hw_box = tk.Text(
+            hw, height=8, wrap="word", state="disabled",
+            bg=THEME["bg"], fg=THEME["text"], insertbackground=THEME["text"],
+            font=ui_font(9, mono=True), relief="flat", padx=10, pady=8
+        )
+        self.hw_box.pack(fill="x")
+        self._set_text(self.hw_box, "Donanım bilgisi toplanıyor...")
+
+        log_out, log_card = self._card(tab_sys, pad=12)
+        log_out.pack(fill="both", expand=True)
+        tk.Label(log_card, text="İşlem Günlüğü & Yol Analizi Çıktısı", bg=THEME["surface"],
+                 fg=THEME["text"], font=ui_font(10, "bold")).pack(anchor="w", pady=(0, 6))
+        self.log_box = tk.Text(
+            log_card, height=10, wrap="word", state="disabled",
+            bg=THEME["bg"], fg=THEME["muted"], insertbackground=THEME["text"],
+            font=ui_font(9, mono=True), relief="flat", padx=10, pady=8
+        )
+        self.log_box.pack(fill="both", expand=True)
+
+    def _make_tree(self, parent, cols, widths):
+        wrap = tk.Frame(parent, bg=THEME["surface"])
+        wrap.pack(fill="both", expand=True)
+        tv = ttk.Treeview(wrap, columns=cols, show="headings", style="Dark.Treeview")
+        sb = ttk.Scrollbar(wrap, orient="vertical", command=tv.yview)
+        tv.configure(yscrollcommand=sb.set)
+        for c, w in zip(cols, widths):
+            tv.heading(c, text=c)
+            tv.column(c, width=w, anchor="w")
+        self._apply_tree_tags(tv)
+        tv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        return tv
+
+    def _apply_tree_tags(self, tv):
+        tv.tag_configure("good", foreground=THEME["success"])
+        tv.tag_configure("ok", foreground="#38bdf8")
+        tv.tag_configure("mid", foreground=THEME["warn"])
+        tv.tag_configure("bad", foreground=THEME["danger"])
+        tv.tag_configure("skip", foreground=THEME["muted"])
+
+    def _build_footer(self):
+        tk.Frame(self.root, bg=THEME["border"], height=1).pack(fill="x")
+        ft = tk.Frame(self.root, bg=THEME["surface"], padx=18, pady=6)
+        ft.pack(fill="x")
+        tk.Label(ft, textvariable=self.status_var, bg=THEME["surface"],
+                 fg=THEME["muted"], font=ui_font(8)).pack(side="left")
+        tk.Label(ft, text="Veriler yalnızca bu cihazda işlenir", bg=THEME["surface"],
+                 fg=THEME["muted"], font=ui_font(8)).pack(side="right")
 
     def _set_text(self, box, text):
         box.config(state="normal")
@@ -702,25 +1181,13 @@ class App:
 
     def load_hw(self):
         def work():
-            rows = get_hardware(self.os)
+            rows, conn = get_hardware(self.os)
             txt = "\n".join(f"{k:<16}{v}" for k, v in rows)
-            self.q.put(("hw", txt))
+            self.q.put(("hw", txt, conn))
             self.report.extend(f"HW {k}: {v}" for k, v in rows)
         threading.Thread(target=work, daemon=True).start()
 
-    def _tab(self, nb, title, cols):
-        f = ttk.Frame(nb, padding=4)
-        nb.add(f, text=title)
-        if not cols:
-            return f
-        tv = ttk.Treeview(f, columns=cols, show="headings")
-        for c in cols:
-            tv.heading(c, text=c)
-            tv.column(c, width=90 if c != cols[0] else 230, anchor="w")
-        tv.pack(fill="both", expand=True)
-        return tv
-
-    # --- thread -> GUI köprüsü
+    # --------------------------------------------------- THREAD -> GUI
     def pump(self):
         try:
             while True:
@@ -731,34 +1198,61 @@ class App:
                     self.log_box.see("end")
                     self.log_box.config(state="disabled")
                 elif kind == "row":
-                    tv, iid, vals = a
+                    tv, iid, vals, tag = a
+                    tags = (tag,) if tag else ()
                     if tv.exists(iid):
-                        tv.item(iid, values=vals)
+                        tv.item(iid, values=vals, tags=tags)
                     else:
-                        tv.insert("", "end", iid=iid, values=vals)
+                        tv.insert("", "end", iid=iid, values=vals, tags=tags)
                 elif kind == "sortrows":
-                    for i, iid in enumerate(a[1]):
-                        if a[0].exists(iid):
-                            a[0].move(iid, "", i)
+                    tv, order = a
+                    for i, iid in enumerate(order):
+                        if tv.exists(iid):
+                            tv.move(iid, "", i)
                 elif kind == "hw":
-                    self._set_text(self.hw_box, a[0])
+                    txt, conn = a
+                    self._set_text(self.hw_box, txt)
+                    if conn == "Wi-Fi":
+                        self.env_badge.configure(
+                            text=f"{self.os['pretty']} • Wi-Fi bağlı (kablo önerilir)",
+                            fg=THEME["warn"]
+                        )
+                    elif conn:
+                        self.env_badge.configure(
+                            text=f"{self.os['pretty']} • {conn}",
+                            fg=THEME["success"]
+                        )
+                    else:
+                        self.env_badge.configure(text=f"{self.os['pretty']} ({self.os['arch']})")
+                elif kind == "isp":
+                    isp, loc = a
+                    self.isp_title.configure(text=isp[:34])
+                    self.isp_sub.configure(text=loc)
                 elif kind == "logo":
                     try:
                         photo = tk.PhotoImage(data=base64.b64encode(a[0]).decode("ascii"))
-                        factor = max(1, (photo.width() + 199) // 200)
+                        factor = max(1, (photo.width() + 119) // 120)
                         if factor > 1:
                             photo = photo.subsample(factor, factor)
                         self.logo_photo = photo
                         self.logo_label.configure(image=photo)
                     except tk.TclError as e:
                         self.log(f"ISS logosu gösterilemedi: {e}")
+                elif kind == "card":
+                    which, val, sub, color = a
+                    self._set_card(getattr(self, which), val, sub, color)
+                elif kind == "dns_best":
+                    self.dns_best_lbl.configure(text=a[0], fg=THEME["success"])
+                elif kind == "progress":
+                    self.progress_var.set(a[0])
                 elif kind == "clear":
                     a[0].delete(*a[0].get_children())
                 elif kind == "status":
-                    self.status.set(a[0])
+                    self.status_var.set(a[0])
                 elif kind == "done":
                     self.busy = False
-                    self.btn_all.state(["!disabled"])
+                    for b in self.action_buttons:
+                        b.state(["!disabled"])
         except queue.Empty:
             pass
         self.root.after(100, self.pump)
@@ -771,24 +1265,30 @@ class App:
         if self.busy:
             return
         self.busy = True
-        self.btn_all.state(["disabled"])
+        for b in self.action_buttons:
+            b.state(["disabled"])
 
         def run():
             try:
                 job()
             except Exception as e:
                 self.log(f"HATA: {e}")
-            self.q.put(("status", "Bitti"))
+                self.q.put(("status", f"Hata oluştu: {e}"))
+            else:
+                self.q.put(("status", "Test tamamlandı."))
             self.q.put(("done",))
         threading.Thread(target=run, daemon=True).start()
 
-    # --- işler
+    # --------------------------------------------------------------- İŞLER
     def job_info(self):
-        self.q.put(("status", "ISS tespit ediliyor..."))
+        self.q.put(("status", "ISS ve konum tespit ediliyor..."))
         i = get_isp()
         if i:
             if i.get("lat") is not None and i.get("lon") is not None:
                 self.me = (i["lat"], i["lon"])
+            self.summary_data["isp"] = i["isp"]
+            self.summary_data["loc"] = i["loc"]
+            self.q.put(("isp", i["isp"], f"{i['loc']} • {i['ip']}"))
             self.log(f"Genel IP: {i['ip']} | ISS: {i['isp']} | Konum: {i['loc']}")
             try:
                 logo, err = fetch_isp_logo(i.get("isp", ""))
@@ -804,60 +1304,89 @@ class App:
         sd = get_system_dns()
         self.log("Sistem DNS: " + (", ".join(sd) if sd else "tespit edilemedi"))
 
-    def job_ping(self):
+    def job_ping(self, force_smart=None):
         self.q.put(("clear", self.t_ping))
+        self.q.put(("clear", self.t_quick))
         try:
-            smart, limit = self.smart.get(), self.limit.get()
+            smart = self.smart.get() if force_smart is None else force_smart
+            limit = self.limit.get()
         except tk.TclError:
             smart, limit = True, SMART_LIMIT_KM
         if smart and self.me is None:
-            self.job_info()          # konumu öğren
+            self.job_info()
         targets, source, list_error = load_ping_targets()
         self.log(f"Ping hedef listesi: {len(targets)} hedef ({source}).")
         if list_error:
             self.log(list_error)
+
         todo, skipped = [], 0
         for n, h, la, lo in targets:
             d = haversine(self.me[0], self.me[1], la, lo) if (self.me and la is not None) else None
             ds = f"{d:.0f} km" if d is not None else "?"
             if smart and d is not None and d > limit:
                 skipped += 1
-                self.q.put(("row", self.t_ping, h, (n, h, ds, "atlandı (uzak)", "", "", "", "")))
+                self.q.put(("row", self.t_ping, h, (n, h, ds, "atlandı (uzak)", "", "", "", ""), "skip"))
                 continue
-            self.q.put(("row", self.t_ping, h, (n, h, ds, "...", "", "", "", "")))
+            self.q.put(("row", self.t_ping, h, (n, h, ds, "...", "", "", "", ""), "skip"))
             todo.append((n, h, ds))
         if skipped:
             self.log(f"Akıllı filtre: {skipped} uzak hedef atlandı (sınır {limit} km).")
 
         mins = {}
+        quick_rows = {}
 
         def one(t):
             n, h, ds = t
-            self.q.put(("status", f"Ping: {n}"))
+            self.q.put(("status", f"Ping ölçülüyor: {n}"))
             times, err = run_ping(self.os["family"], h)
             via = ""
-            if not times:                     # ICMP yanıtsız -> TCP 443 yedeği
+            if not times:
                 times = tcp_ping(h)
                 via = " [TCP]" if times else ""
             if times:
                 lp = round((PING_COUNT - len(times)) * 100 / PING_COUNT)
                 mn, av = min(times), sum(times) / len(times)
-                mins[h] = mn
-                vals = (n, h, ds, f"{av:.1f}", f"{mn:.1f}", f"{max(times):.1f}", f"%{lp}",
-                        quality(mn, av, lp) + via)
+                mins[h] = (mn, n, av, lp)
+                q_str = quality(mn, av, lp) + via
+                tag = quality_tag(mn, av, lp)
+                vals = (n, h, ds, f"{av:.1f}", f"{mn:.1f}", f"{max(times):.1f}", f"%{lp}", q_str)
+                if not n.startswith("DNS -"):
+                    quick_rows[h] = (mn, (n, f"{av:.1f}", f"{mn:.1f}", f"%{lp}", q_str), tag)
             else:
+                tag = "bad"
                 vals = (n, h, ds, "yanıt yok", "-", "-", "%100", err or "ICMP ve TCP yanıtsız")
-            self.q.put(("row", self.t_ping, h, vals))
+            self.q.put(("row", self.t_ping, h, vals, tag))
             self.report.append("PING " + " | ".join(map(str, vals)))
+
         with ThreadPoolExecutor(max_workers=6) as ex:
             list(ex.map(one, todo))
-        self.q.put(("sortrows", self.t_ping, sorted(mins, key=mins.get)))   # en iyi (min ms) üstte
+
+        sorted_hosts = sorted(mins, key=lambda k: mins[k][0])
+        self.q.put(("sortrows", self.t_ping, sorted_hosts))
+
+        # Temel görünüm: en iyi oyun sunucuları
+        game_sorted = sorted(quick_rows.items(), key=lambda kv: kv[1][0])
+        for h, (_mn, qvals, tag) in game_sorted[:10]:
+            self.q.put(("row", self.t_quick, h, qvals, tag))
+
+        if game_sorted:
+            best_h, (best_mn, best_qvals, best_tag) = game_sorted[0]
+            best_name = best_qvals[0]
+            self.summary_data["best_ping"] = best_mn
+            self.summary_data["best_ping_name"] = best_name
+            color = THEME["success"] if best_tag == "good" else (
+                "#38bdf8" if best_tag == "ok" else (THEME["warn"] if best_tag == "mid" else THEME["danger"])
+            )
+            self.q.put(("card", "card_ping", f"{best_mn:.0f} ms", best_name, color))
+        else:
+            self.q.put(("card", "card_ping", "Yok", "Oyun sunucuları yanıtsız", THEME["danger"]))
 
     def trace_selected(self):
         sel = self.t_ping.selection()
         if not sel:
-            messagebox.showinfo("Yol analizi", "Önce Ping sekmesinden bir hedef seç.")
+            messagebox.showinfo("Yol analizi", "Önce Ping tablosundan bir hedef seç.")
             return
+        self.nb.select(3)
         self.start(lambda: self.job_trace(sel[0]))
 
     def job_trace(self, host):
@@ -877,8 +1406,7 @@ class App:
         first = next(((n_, ip_, m_) for n_, ip_, m_ in hops if m_ is not None), None)
         if first and is_private(first[1]) and first[2] > 20:
             self.log(f"⚠ İlk hop (yerel ağ geçidi {first[1]}) {first[2]:.0f} ms: yavaşlık internet hattında değil, "
-                     "yerel ağda (Wi-Fi sinyali, kalabalık ağ ya da hız testinden kalan yük/bufferbloat). "
-                     "Sonraki tüm hop'lar bu gecikmenin üstüne biner.")
+                     "yerel ağda (Wi-Fi sinyali, kalabalık ağ ya da yük/bufferbloat).")
         if best[1]:
             self.log(f"En büyük gecikme sıçraması: hop {best[1]} (+{best[0]:.0f} ms), "
                      "uzun mesafe/denizaşırı link veya sıkışık bir ISS çıkışı olabilir.")
@@ -886,21 +1414,35 @@ class App:
     def job_dns(self):
         self.q.put(("clear", self.t_dns))
         servers = [("Sistem DNS", ip) for ip in get_system_dns()] + DNS_SERVERS
+        best_dns = None
         for n, ip in servers:
-            self.q.put(("status", f"DNS: {n} ({ip})"))
+            self.q.put(("status", f"DNS ölçülüyor: {n} ({ip})"))
             res = [dns_query_time(ip, d) for d in DNS_TEST_DOMAINS for _ in range(2)]
             ok = [x for x in res if x is not None]
-            vals = (n, ip, f"{sum(ok)/len(ok):.1f}" if ok else "yanıt yok",
-                    f"{min(ok):.1f}" if ok else "-", f"{len(res) - len(ok)}/{len(res)}")
-            self.q.put(("row", self.t_dns, ip + n, vals))
+            if ok:
+                avg = sum(ok) / len(ok)
+                mn = min(ok)
+                tag = "good" if avg < 25 else ("ok" if avg < 60 else "mid")
+                vals = (n, ip, f"{avg:.1f}", f"{mn:.1f}", f"{len(res) - len(ok)}/{len(res)}")
+                if best_dns is None or avg < best_dns[0]:
+                    best_dns = (avg, n, ip)
+            else:
+                tag = "bad"
+                vals = (n, ip, "yanıt yok", "-", f"{len(res)}/{len(res)}")
+            self.q.put(("row", self.t_dns, ip + n, vals, tag))
             self.report.append("DNS " + " | ".join(vals))
+        if best_dns:
+            self.q.put(("dns_best", f"En hızlı DNS: {best_dns[1]} ({best_dns[2]}) — {best_dns[0]:.1f} ms"))
 
     def job_speed(self):
         self.q.put(("clear", self.t_speed))
         path = find_speedtest()
         if not path:
-            self.q.put(("status", "Speedtest CLI kuruluyor..."))
+            self.q.put(("status", "Ookla Speedtest CLI kuruluyor..."))
             path = install_speedtest(self.os, self.log)
+        if path:
+            self.q.put(("status", "Ookla Speedtest resmi sürüm kontrolü..."))
+            path = check_speedtest_update(path, self.os, self.log)
         if not path:
             self.log("Speedtest CLI kurulamadı. 'Paket komutları' butonunu dene.")
             return
@@ -911,33 +1453,102 @@ class App:
             self.log("Hız testi başarısız. Ağ Ookla'nın portlarını (TCP 8080, 5060) engelliyor olabilir; "
                      "'Engel tespiti' sonucuna bak.")
             raise
-        mbps = lambda k: f"{j[k]['bandwidth'] * 8 / 1e6:.1f} Mbps"
+
+        dl_mbps = j["download"]["bandwidth"] * 8 / 1e6
+        ul_mbps = j["upload"]["bandwidth"] * 8 / 1e6
+        lat = j["ping"]["latency"]
+        jit = j["ping"]["jitter"]
+        loss = j.get("packetLoss", 0) or 0
+
+        self.summary_data.update(download=dl_mbps, upload=ul_mbps, jitter=jit, loss=loss)
+        self.q.put(("card", "card_dl", f"{dl_mbps:.1f} Mbps",
+                    f"Sunucu: {j['server']['location']}", THEME["success"] if dl_mbps >= 25 else THEME["warn"]))
+        self.q.put(("card", "card_ul", f"{ul_mbps:.1f} Mbps",
+                    f"Jitter: {jit:.1f} ms • Ping: {lat:.0f} ms", THEME["text"]))
+
         rows = [
-            ("İndirme", mbps("download")), ("Yükleme", mbps("upload")),
-            ("Ping", f"{j['ping']['latency']:.1f} ms"), ("Jitter", f"{j['ping']['jitter']:.1f} ms"),
-            ("Paket kaybı", f"%{j.get('packetLoss', 0)}"), ("ISS", j.get("isp", "?")),
+            ("İndirme", f"{dl_mbps:.1f} Mbps"), ("Yükleme", f"{ul_mbps:.1f} Mbps"),
+            ("Ping", f"{lat:.1f} ms"), ("Jitter", f"{jit:.1f} ms"),
+            ("Paket kaybı", f"%{loss}"), ("ISS", j.get("isp", "?")),
             ("Sunucu", f"{j['server']['name']} - {j['server']['location']}"),
             ("Sonuç linki", j.get("result", {}).get("url", "-")),
         ]
         for i, (k, v) in enumerate(rows):
-            self.q.put(("row", self.t_speed, str(i), (k, v)))
+            self.q.put(("row", self.t_speed, str(i), (k, v), ""))
             self.report.append(f"SPEED {k}: {v}")
 
     def job_net(self):
+        self.q.put(("clear", self.t_net))
         self.q.put(("status", "Ağ engelleri kontrol ediliyor..."))
         icon = {"ok": "✔", "warn": "⚠", "fail": "✖"}
+        tag_map = {"ok": "good", "warn": "mid", "fail": "bad"}
+        fails = warns = 0
         self.log("--- Ağ engel tespiti ---")
-        for st, name, detail in check_network(self.os["family"]):
+        for i, (st, name, detail) in enumerate(check_network(self.os["family"])):
+            if st == "fail":
+                fails += 1
+            elif st == "warn":
+                warns += 1
+            self.q.put(("row", self.t_net, str(i), (icon[st], name, detail), tag_map[st]))
             self.log(f" {icon[st]} {name}: {detail}")
+        self.summary_data["net_fails"] = fails
+        self.summary_data["net_warns"] = warns
+
+    def _update_verdict(self):
+        bp = self.summary_data["best_ping"]
+        loss = self.summary_data["loss"] or 0
+        fails = self.summary_data["net_fails"]
+        warns = self.summary_data["net_warns"]
+
+        if fails > 0:
+            self.q.put(("card", "card_verdict", "Engel Var",
+                        f"{fails} ağ engeli tespit edildi", THEME["danger"]))
+        elif bp is not None and bp < 40 and loss == 0 and warns == 0:
+            self.q.put(("card", "card_verdict", "Çok İyi",
+                        "Oyun için sorunsuz bağlantı", THEME["success"]))
+        elif bp is not None and bp < 80 and loss < 2:
+            sub = f"{warns} uyarı var" if warns else f"Paket kaybı: %{loss}"
+            self.q.put(("card", "card_verdict", "İyi", sub, "#38bdf8"))
+        else:
+            self.q.put(("card", "card_verdict", "Orta / Zayıf",
+                        f"Paket kaybı: %{loss} • Uyarı: {warns}", THEME["warn"]))
+
+    def job_quick(self):
+        """Temel Testler: son kullanıcı için tek tık akışı."""
+        self.q.put(("progress", 5))
+        self.q.put(("card", "card_verdict", "Ölçülüyor...", "Testler çalışıyor", THEME["accent"]))
+        self.job_info()
+        self.q.put(("progress", 20))
+        self.job_net()
+        self.q.put(("progress", 40))
+        self.job_ping(force_smart=True)
+        self.q.put(("progress", 70))
+        try:
+            self.job_speed()
+        except Exception as e:
+            self.log(f"Hız testi atlandı: {e}")
+        self.q.put(("progress", 100))
+        self._update_verdict()
 
     def job_all(self):
+        """Gelişmiş: DNS dahil tüm testleri çalıştırır."""
+        self.q.put(("progress", 5))
         self.job_info()
+        self.q.put(("progress", 20))
         self.job_net()
+        self.q.put(("progress", 35))
         self.job_ping()
+        self.q.put(("progress", 60))
         self.job_dns()
-        self.job_speed()
+        self.q.put(("progress", 75))
+        try:
+            self.job_speed()
+        except Exception as e:
+            self.log(f"Hız testi atlandı: {e}")
+        self.q.put(("progress", 100))
+        self._update_verdict()
 
-    # --- yardımcılar
+    # ------------------------------------------------------------ YARDIMCILAR
     def show_pkg(self):
         cmd = PKG_COMMANDS.get(self.os["family"], PKG_COMMANDS["linux"])
         if messagebox.askyesno("Resmi kurulum komutları",
@@ -945,10 +1556,27 @@ class App:
             self.root.clipboard_clear()
             self.root.clipboard_append(cmd)
 
+    def copy_summary(self):
+        d = self.summary_data
+        bp = f"{d['best_ping']:.0f} ms ({d['best_ping_name']})" if d["best_ping"] is not None else "-"
+        spd = f"{d['download']:.1f} / {d['upload']:.1f} Mbps" if d["download"] is not None else "-"
+        jit = f"{d['jitter']:.1f} ms / %{d['loss']}" if d["jitter"] is not None else "-"
+        lines = [
+            f"Oyun Ağ Testi Özeti ({self.os['pretty']})",
+            f"ISS: {d['isp'] or '-'} ({d['loc'] or '-'})",
+            f"En İyi Oyun Pingi: {bp}",
+            f"İndirme / Yükleme: {spd}",
+            f"Jitter / Paket Kaybı: {jit}",
+            f"Ağ Engelleri: {d['net_fails']} hata, {d['net_warns']} uyarı",
+        ]
+        self.root.clipboard_clear()
+        self.root.clipboard_append("\n".join(lines))
+        self.status_var.set("Özet rapor panoya kopyalandı.")
+
     def copy_report(self):
         self.root.clipboard_clear()
         self.root.clipboard_append("\n".join(self.report))
-        self.status.set("Rapor panoya kopyalandı")
+        self.status_var.set("Tam rapor panoya kopyalandı.")
 
 
 if __name__ == "__main__":
