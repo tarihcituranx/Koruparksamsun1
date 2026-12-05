@@ -249,6 +249,27 @@ def _norm_isp(value):
     return re.sub(r"[^a-z0-9]+", "", value.lower())
 
 
+def short_isp_name(value):
+    """Turn network registry/ASN labels into compact user-facing brand names."""
+    normalized = _norm_isp(value)
+    brands = [
+        ("Türk Telekom", ("as9121", "turktelekom", "ttnet")),
+        ("Turkcell Superonline", ("as34984", "superonline")),
+        ("Türksat Kablo", ("kablonet", "uydunet", "turksat")),
+        ("Vodafone", ("as15897", "vodafone")),
+        ("Turkcell", ("as16135",)),
+        ("TurkNet", ("turknet",)),
+        ("GıbırNet", ("gibirnet",)),
+        ("Millenicom", ("millenicom", "milleni")),
+        ("Netspeed", ("netspeed",)),
+        ("D-Smart", ("dsmart", "andromedatv")),
+    ]
+    for label, aliases in brands:
+        if any(alias in normalized for alias in aliases):
+            return label
+    return str(value).strip()
+
+
 _LOGO_MANIFEST_CACHE = None
 _LOGO_MANIFEST_CACHE_AT = 0.0
 
@@ -1228,12 +1249,12 @@ class App:
                         self.env_badge.configure(text=f"{self.os['pretty']} ({self.os['arch']})")
                 elif kind == "isp":
                     isp, loc = a
-                    self.isp_title.configure(text=isp[:34])
+                    self.isp_title.configure(text=short_isp_name(isp)[:34])
                     self.isp_sub.configure(text=loc)
                 elif kind == "logo":
                     try:
                         photo = tk.PhotoImage(data=base64.b64encode(a[0]).decode("ascii"))
-                        factor = max(1, (photo.width() + 119) // 120)
+                        factor = max(1, (photo.width() + 159) // 160)
                         if factor > 1:
                             photo = photo.subsample(factor, factor)
                         self.logo_photo = photo
