@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "source": "Simple Icons (CC0 1.0 Universal), rasterized for Tkinter",
+  "logos": [
+    {
+      "id": "epicgames",
+      "file": "service_logos/epicgames.png",
+      "aliases": [
+        "epic games",
+        "epic"
+      ]
+    },
+    {
+      "id": "fortnite",
+      "file": "service_logos/fortnite.png",
+      "aliases": [
+        "fortnite"
+      ]
+    },
+    {
+      "id": "riotgames",
+      "file": "service_logos/riotgames.png",
+      "aliases": [
+        "riot games",
+        "riot",
+        "vivox"
+      ]
+    },
+    {
+      "id": "valorant",
+      "file": "service_logos/valorant.png",
+      "aliases": [
+        "valorant"
+      ]
+    },
+    {
+      "id": "valve",
+      "file": "service_logos/valve.png",
+      "aliases": [
+        "valve"
+      ]
+    },
+    {
+      "id": "pubg",
+      "file": "service_logos/pubg.png",
+      "aliases": [
+        "pubg"
+      ]
+    },
+    {
+      "id": "faceit",
+      "file": "service_logos/faceit.png",
+      "aliases": [
+        "faceit"
+      ]
+    },
+    {
+      "id": "fifa",
+      "file": "service_logos/fifa.png",
+      "aliases": [
+        "fifa"
+      ]
+    },
+    {
+      "id": "konami",
+      "file": "service_logos/konami.png",
+      "aliases": [
+        "efootball",
+        "e-football",
+        "konami"
+      ]
+    },
+    {
+      "id": "steam",
+      "file": "service_logos/steam.png",
+      "aliases": [
+        "euro truck simulator",
+        "ets2"
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "file": "service_logos/cloudflare.png",
+      "aliases": [
+        "cloudflare"
+      ]
+    },
+    {
+      "id": "google",
+      "file": "service_logos/google.png",
+      "aliases": [
+        "google"
+      ]
+    },
+    {
+      "id": "adguard",
+      "file": "service_logos/adguard.png",
+      "aliases": [
+        "adguard"
+      ]
+    },
+    {
+      "id": "nextdns",
+      "file": "service_logos/nextdns.png",
+      "aliases": [
+        "nextdns"
+      ]
+    },
+    {
+      "id": "quad9",
+      "file": "service_logos/quad9.png",
+      "aliases": [
+        "quad9"
+      ]
+    },
+    {
+      "id": "cisco",
+      "file": "service_logos/cisco.png",
+      "aliases": [
+        "opendns",
+        "cisco"
+      ]
+    }
+  ]
+}

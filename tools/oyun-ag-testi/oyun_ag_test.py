@@ -8,9 +8,10 @@ Ağ Testi - Windows / macOS / Linux / FreeBSD
   * Oyun sunucularına ping, DNS karşılaştırması, ISS tespiti, ağ engel analizi, hız testi
 Sadece Python 3.8+ ve tkinter gerekir (ek paket yok).
 """
-import os, sys, platform, shutil, subprocess, socket, struct, random, time
+import os, sys, platform, shutil, subprocess, socket, struct, random, time, logging
 import base64, unicodedata
 import json, re, threading, queue, tarfile, zipfile, stat, urllib.request
+from logging.handlers import RotatingFileHandler
 import http.client, ssl, ipaddress
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -75,6 +76,9 @@ DNS_TEST_DOMAINS = ["epicgames.com", "riotgames.com", "speedtest.net"]
 PING_DATA_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/ping_targets.json"
 LOGO_MANIFEST_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/logo_manifest.json"
 LOGO_DATA_BASE_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data"
+SERVICE_LOGO_MANIFEST_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/service_logo_manifest.json"
+SERVICE_LOGO_DATA_BASE_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data"
+APP_ICON_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/ag_testi_icon.png"
 
 ST_VERSION = "1.2.0"
 ST_BASE = "https://install.speedtest.net/app/cli/"
@@ -93,7 +97,98 @@ def persistent_data_dir():
 
 APP_DIR = persistent_data_dir()
 BIN_DIR = APP_DIR / "bin"
+LOG_DIR = APP_DIR / "logs"
+LOG_FILE = LOG_DIR / "ag_testi.log"
+APP_LOGGER = logging.getLogger("ag_testi")
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+UI_SCALE = 1.0
+
+
+def ui_px(value):
+    return max(1, int(round(value * UI_SCALE)))
+
+
+def configure_display(root):
+    """Size the initial window and typography for the active display resolution."""
+    global UI_SCALE
+    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    UI_SCALE = max(0.72, min(1.55, min(sw / 1280.0, sh / 720.0)))
+    width = min(int(sw * 0.92), ui_px(1280))
+    height = min(int(sh * 0.90), ui_px(720))
+    width, height = max(1, width), max(1, height)
+    root.geometry(f"{width}x{height}+{max(0, (sw-width)//2)}+{max(0, (sh-height)//2)}")
+    root.minsize(min(width, ui_px(860)), min(height, ui_px(620)))
+    return sw, sh
+
+
+def redact_log_text(text):
+    """Remove personal/network identifiers before diagnostics are written to disk."""
+    text = str(text)
+    text = re.sub(r"(?i)github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9]+", "[TOKEN]", text)
+    text = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[E-POSTA]", text)
+    text = re.sub(r"(?i)(?:/home/)[^/\s]+", "~", text)
+    text = re.sub(r"(?i)[A-Z]:\\Users\\[^\\\s]+", r"%USERPROFILE%", text)
+    text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[IP]", text)
+    text = re.sub(r"\b(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f:.]*\b", "[IPv6]", text)
+    text = re.sub(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b", "[MAC]", text)
+    text = re.sub(r"(?i)(🔑|🔓)\s*[^•\n]+(?=\s+•)", r"\1 [SSID gizlendi]", text)
+    text = re.sub(r"(?i)(SSID\s*[:=]\s*)[^,|\n]+", r"\1[SSID gizlendi]", text)
+    text = re.sub(r"(?i)(ISS:\s*)[^|\n]*(\s*\|)", r"\1[GİZLENDİ]\2", text)
+    text = re.sub(r"(?i)(Konum:\s*)[^|\n]*(\s*\|)", r"\1[GİZLENDİ]\2", text)
+    text = re.sub(r"(?i)(ISS:\s*)[^|\n]+", r"\1[GİZLENDİ]", text)
+    text = re.sub(r"(?i)(Konum:\s*)[^|\n]+", r"\1[GİZLENDİ]", text)
+    text = re.sub(r"(?i)(password|passwd|token|api[_ -]?key|şifre|parola)\s*[:=]\s*[^\s,;]+",
+                  r"\1=[GİZLENDİ]", text)
+    return text
+
+
+class PrivacyFormatter(logging.Formatter):
+    def format(self, record):
+        return redact_log_text(super().format(record))
+
+
+def configure_logging():
+    """Keep a small rotating diagnostic log in persistent per-user storage."""
+    if APP_LOGGER.handlers:
+        return LOG_FILE
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        handler = RotatingFileHandler(
+            LOG_FILE, maxBytes=1024 * 1024, backupCount=3, encoding="utf-8"
+        )
+        handler.setFormatter(PrivacyFormatter(
+            "%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+        ))
+        APP_LOGGER.addHandler(handler)
+        APP_LOGGER.setLevel(logging.INFO)
+        APP_LOGGER.propagate = False
+        return LOG_FILE
+    except OSError as exc:
+        # If persistent storage is unavailable, keep diagnostics in stderr.
+        stream = logging.StreamHandler()
+        stream.setFormatter(PrivacyFormatter("%(asctime)s %(levelname)s %(message)s"))
+        APP_LOGGER.addHandler(stream)
+        APP_LOGGER.setLevel(logging.INFO)
+        APP_LOGGER.error("Log dosyası açılamadı: %s", exc)
+        return None
+
+
+def install_exception_logging():
+    configure_logging()
+    old_hook = sys.excepthook
+
+    def main_exception_hook(exc_type, exc, tb):
+        APP_LOGGER.critical("Yakalanmamış ana iş parçacığı hatası", exc_info=(exc_type, exc, tb))
+        old_hook(exc_type, exc, tb)
+
+    sys.excepthook = main_exception_hook
+    if hasattr(threading, "excepthook"):
+        def thread_exception_hook(args):
+            APP_LOGGER.critical(
+                "Yakalanmamış arka plan iş parçacığı hatası (%s)", args.thread.name,
+                exc_info=(args.exc_type, args.exc_value, args.exc_traceback)
+            )
+        threading.excepthook = thread_exception_hook
 
 PKG_COMMANDS = {
     "macos": "brew tap teamookla/speedtest\nbrew update\n"
@@ -135,7 +230,7 @@ def ui_font(size=10, weight="normal", mono=False):
         family = "Consolas" if os.name == "nt" else ("Menlo" if sys.platform == "darwin" else "DejaVu Sans Mono")
     else:
         family = "Segoe UI" if os.name == "nt" else ("Helvetica Neue" if sys.platform == "darwin" else "DejaVu Sans")
-    return (family, size, weight)
+    return (family, max(7, int(round(size * UI_SCALE))), weight)
 
 
 # ------------------------------------------------------------- SİSTEM BİLGİSİ
@@ -193,6 +288,59 @@ def http_get(url, timeout=10):
     req = urllib.request.Request(url, headers={"User-Agent": "oyun-ag-testi/2.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def load_service_logo_assets(out_queue):
+    """Fetch the public manifest and icon PNGs into memory only."""
+    try:
+        raw = http_get(SERVICE_LOGO_MANIFEST_URL, timeout=5)
+        if len(raw) > 128 * 1024:
+            raise ValueError("servis logo manifesti çok büyük")
+        manifest = json.loads(raw.decode("utf-8"))
+        if manifest.get("schema_version") != 1 or not isinstance(manifest.get("logos"), list):
+            raise ValueError("servis logo manifesti geçersiz")
+        entries = [e for e in manifest["logos"][:40] if isinstance(e, dict)]
+
+        def get_one(entry):
+            key, rel = entry.get("id"), entry.get("file", "")
+            if (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_-]{1,40}", key)
+                    or not isinstance(rel, str) or rel.startswith("/") or ".." in rel.split("/")):
+                return None
+            try:
+                data = http_get(SERVICE_LOGO_DATA_BASE_URL + "/" + rel, timeout=5)
+                if len(data) > 256 * 1024 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                    return None
+                aliases = [str(a) for a in entry.get("aliases", []) if isinstance(a, str)]
+                return key, aliases, data
+            except Exception:
+                APP_LOGGER.warning("Servis logosu alınamadı: %s", key)
+                return None
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for result in pool.map(get_one, entries):
+                if result:
+                    out_queue.put(("service_logo",) + result)
+    except Exception as exc:
+        APP_LOGGER.warning("Oyun/DNS logo listesi alınamadı: %s", type(exc).__name__)
+
+
+def load_app_icon(root):
+    """Load app branding from GitHub without persisting it locally."""
+    try:
+        data = http_get(APP_ICON_URL, timeout=4)
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) > 1024 * 1024:
+            raise ValueError("uygulama simgesi geçersiz")
+
+        def apply_icon():
+            try:
+                photo = tk.PhotoImage(data=base64.b64encode(data).decode("ascii"))
+                root.iconphoto(True, photo)
+                root._network_test_icon = photo
+            except tk.TclError as exc:
+                APP_LOGGER.warning("Uygulama simgesi gösterilemedi: %s", type(exc).__name__)
+        root.after(0, apply_icon)
+    except Exception as exc:
+        APP_LOGGER.warning("Uygulama simgesi indirilemedi: %s", type(exc).__name__)
 
 
 def _valid_ping_host(host):
@@ -315,21 +463,37 @@ def format_location(city, country):
 
 _LOGO_MANIFEST_CACHE = None
 _LOGO_MANIFEST_CACHE_AT = 0.0
+_LOGO_MANIFEST_LOCK = threading.Lock()
+
+
+def _get_isp_logo_manifest():
+    global _LOGO_MANIFEST_CACHE, _LOGO_MANIFEST_CACHE_AT
+    if _LOGO_MANIFEST_CACHE is not None and time.monotonic() - _LOGO_MANIFEST_CACHE_AT <= 3600:
+        return _LOGO_MANIFEST_CACHE
+    with _LOGO_MANIFEST_LOCK:
+        if _LOGO_MANIFEST_CACHE is not None and time.monotonic() - _LOGO_MANIFEST_CACHE_AT <= 3600:
+            return _LOGO_MANIFEST_CACHE
+        raw = http_get(LOGO_MANIFEST_URL, timeout=4)
+        if len(raw) > 128 * 1024:
+            raise ValueError("logo manifesti 128 KB sınırını aşıyor")
+        _LOGO_MANIFEST_CACHE = json.loads(raw.decode("utf-8"))
+        _LOGO_MANIFEST_CACHE_AT = time.monotonic()
+        return _LOGO_MANIFEST_CACHE
+
+
+def preload_isp_logo_manifest():
+    try:
+        _get_isp_logo_manifest()
+    except Exception as exc:
+        APP_LOGGER.warning("ISS logo eşlemesi önceden alınamadı: %s", type(exc).__name__)
 
 
 def fetch_isp_logo(isp):
     """Download only the matched PNG and keep it in memory; never write logo files locally."""
-    global _LOGO_MANIFEST_CACHE, _LOGO_MANIFEST_CACHE_AT
-    now = time.monotonic()
-    if _LOGO_MANIFEST_CACHE is None or now - _LOGO_MANIFEST_CACHE_AT > 3600:
-        raw = http_get(LOGO_MANIFEST_URL, timeout=8)
-        if len(raw) > 128 * 1024:
-            raise ValueError("logo manifesti 128 KB sınırını aşıyor")
-        _LOGO_MANIFEST_CACHE = json.loads(raw.decode("utf-8"))
-        _LOGO_MANIFEST_CACHE_AT = now
+    manifest = _get_isp_logo_manifest()
     needle = _norm_isp(isp)
     matches = []
-    for entry in _LOGO_MANIFEST_CACHE.get("logos", []):
+    for entry in manifest.get("logos", []):
         for alias in entry.get("aliases", []):
             key = _norm_isp(alias)
             if key and key in needle:
@@ -340,7 +504,7 @@ def fetch_isp_logo(isp):
     rel = entry.get("file", "")
     if not isinstance(rel, str) or rel.startswith("/") or ".." in rel.split("/"):
         raise ValueError("logo manifestinde geçersiz dosya yolu")
-    payload = http_get(LOGO_DATA_BASE_URL + "/" + rel, timeout=8)
+    payload = http_get(LOGO_DATA_BASE_URL + "/" + rel, timeout=4)
     if len(payload) > 512 * 1024 or not payload.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("logo geçerli PNG değil veya 512 KB sınırını aşıyor")
     return payload, None
@@ -348,21 +512,41 @@ def fetch_isp_logo(isp):
 
 def get_isp():
     """Genel IP'den ISS / konum bilgisi."""
-    try:
-        j = json.loads(http_get("https://ipinfo.io/json"))
-        la, lo = (j.get("loc") or ",").split(",")
-        return {"ip": j.get("ip", "?"), "isp": j.get("org", "?"),
-                "loc": format_location(j.get("city"), j.get("country")),
-                "lat": float(la) if la else None, "lon": float(lo) if lo else None}
-    except Exception:
-        pass
-    try:
-        j = json.loads(http_get("http://ip-api.com/json/?fields=query,isp,as,city,country,lat,lon"))
-        return {"ip": j.get("query", "?"), "isp": f'{j.get("as", "")} {j.get("isp", "")}'.strip(),
-                "loc": format_location(j.get("city"), j.get("country")),
-                "lat": j.get("lat"), "lon": j.get("lon")}
-    except Exception:
-        return None
+    answers = queue.Queue()
+
+    def ipinfo():
+        try:
+            j = json.loads(http_get("https://ipinfo.io/json", timeout=4))
+            la, lo = (j.get("loc") or ",").split(",")
+            answers.put({"ip": j.get("ip", "?"), "isp": j.get("org", "?"),
+                         "loc": format_location(j.get("city"), j.get("country")),
+                         "lat": float(la) if la else None, "lon": float(lo) if lo else None})
+        except Exception:
+            answers.put(None)
+
+    def ip_api():
+        try:
+            j = json.loads(http_get("http://ip-api.com/json/?fields=query,isp,as,city,country,lat,lon", timeout=4))
+            if j.get("status") == "fail":
+                answers.put(None)
+            else:
+                answers.put({"ip": j.get("query", "?"), "isp": f'{j.get("as", "")} {j.get("isp", "")}'.strip(),
+                             "loc": format_location(j.get("city"), j.get("country")),
+                             "lat": j.get("lat"), "lon": j.get("lon")})
+        except Exception:
+            answers.put(None)
+
+    threading.Thread(target=ipinfo, daemon=True).start()
+    threading.Thread(target=ip_api, daemon=True).start()
+    deadline = time.monotonic() + 4.5
+    while time.monotonic() < deadline:
+        try:
+            answer = answers.get(timeout=max(0.05, deadline - time.monotonic()))
+        except queue.Empty:
+            break
+        if answer:
+            return answer
+    return None
 
 
 def get_system_dns():
@@ -464,6 +648,37 @@ def get_wifi_details(osinfo):
                 result["band"] = _wifi_band(fields[3], fields[2])
                 result["security"], result["icon"] = _wifi_security_label(fields[4])
                 return result
+        # Fallback for minimal NetworkManager setups where `nmcli dev wifi`
+        # omits the active row: `iw` can still report the current association.
+        interfaces = _run(["iw", "dev"], 8)
+        for block in re.split(r"(?=\n\s*Interface\s+)", "\n" + interfaces):
+            iface = re.search(r"\bInterface\s+(\S+)", block)
+            ssid = re.search(r"^\s*ssid\s+(.+)$", block, re.M)
+            if not iface or not ssid:
+                continue
+            link = _run(["iw", "dev", iface.group(1), "link"], 8)
+            if "Not connected" in link or not link:
+                continue
+            link_ssid = re.search(r"^\s*SSID:\s*(.+)$", link, re.M)
+            freq = re.search(r"^\s*freq:\s*([\d.]+)", link, re.M)
+            channel = re.search(r"\bchannel\s+(\d+)", block)
+            result["ssid"] = (link_ssid.group(1) if link_ssid else ssid.group(1)).strip()
+            result["channel"] = channel.group(1) if channel else ""
+            result["band"] = _wifi_band(freq.group(1) if freq else None, result["channel"])
+            profile = _run(["nmcli", "-g", "GENERAL.CONNECTION", "dev", "show", iface.group(1)], 5)
+            key_mgmt = _run(["nmcli", "-g", "802-11-wireless-security.key-mgmt",
+                             "connection", "show", profile], 5).lower() if profile else ""
+            if "sae" in key_mgmt:
+                result["security"], result["icon"] = "WPA3", "🔑"
+            elif "wpa-psk" in key_mgmt:
+                result["security"], result["icon"] = "WPA2", "🔑"
+            elif "wpa-eap" in key_mgmt:
+                result["security"], result["icon"] = "WPA Enterprise", "🔑"
+            elif "owe" in key_mgmt:
+                result["security"], result["icon"] = "Gelişmiş açık (OWE)", "🔓"
+            else:
+                result["security"], result["icon"] = "Güvenlik bilinmiyor", "🔑"
+            return result
     elif family == "macos":
         airport = "/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport"
         output = _run([airport, "-I"], 8)
@@ -491,6 +706,20 @@ def get_wifi_details(osinfo):
             result["security"], result["icon"] = _wifi_security_label(auth)
             result["band"] = _wifi_band(channel=result["channel"])
             return result
+    return None
+
+
+def active_linux_wifi_interface():
+    """Find connected Wi-Fi even when a VPN/TUN owns the default route."""
+    for row in _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev", "status"], 6).splitlines():
+        fields = row.split(":", 2)
+        if len(fields) == 3 and fields[1].strip().lower() == "wifi" and fields[2].strip().lower() == "connected":
+            return fields[0].strip()
+    devices = _run(["iw", "dev"], 6)
+    for iface in re.findall(r"\bInterface\s+(\S+)", devices):
+        link = _run(["iw", "dev", iface, "link"], 5)
+        if link and "Not connected" not in link and "Connected to" in link:
+            return iface
     return None
 
 
@@ -577,12 +806,20 @@ def get_hardware(osinfo):
                 if len(p) >= 2 and p[-2].isdigit() and int(p[-2]) > 8 * 1024**3:
                     model = p[0] if len(p) == 3 else "Disk"
                     rows.append(("Disk", f"{model}  {_gb(int(p[-2]))}  [{'HDD' if p[-1] == '1' else 'SSD/NVMe'}]"))
+            wifi_iface = active_linux_wifi_interface()
+            if wifi_iface:
+                conn = "Wi-Fi"
+                rows.append(("Aktif Wi-Fi", wifi_iface))
             try:
                 for line in open("/proc/net/route").read().splitlines()[1:]:
                     c = line.split()
                     if c[1] == "00000000":
-                        conn = "Wi-Fi" if os.path.isdir(f"/sys/class/net/{c[0]}/wireless") else "Ethernet/diğer"
-                        rows.append(("Aktif ağ", f"{c[0]} [{conn}]"))
+                        route_type = "Wi-Fi" if os.path.isdir(f"/sys/class/net/{c[0]}/wireless") else "Ethernet/diğer"
+                        if not wifi_iface:
+                            conn = route_type
+                            rows.append(("Varsayılan ağ", f"{c[0]} [{route_type}]"))
+                        else:
+                            rows.append(("Varsayılan ağ", f"{c[0]} (VPN/tünel veya yönlendirilen arayüz olabilir)"))
                         break
             except OSError:
                 pass
@@ -867,11 +1104,14 @@ class App:
     def __init__(self, root):
         self.root = root
         self.os = detect_os()
+        self.screen_size = (root.winfo_screenwidth(), root.winfo_screenheight())
         self.q = queue.Queue()
         self.busy = False
         self.report = []
         self.me = None
         self.logo_photo = None
+        self.service_logo_photos = {}
+        self.service_logo_aliases = {}
         self.mode = "basic"
         self.action_buttons = []
         self.summary_data = {
@@ -888,8 +1128,6 @@ class App:
         }
 
         root.title("Ağ Testi")
-        root.geometry("1020x720")
-        root.minsize(860, 620)
         root.configure(bg=THEME["bg"])
 
         self.smart = tk.BooleanVar(value=True)
@@ -914,7 +1152,12 @@ class App:
         self.switch_mode("basic")
         self.log(f"Sistem: {self.os['pretty']} ({self.os['arch']}) — aile: {self.os['family']}")
         self.root.after(100, self.pump)
+        self.root.after(200, lambda: threading.Thread(
+            target=load_app_icon, args=(self.root,), daemon=True).start())
+        self.root.after(250, lambda: threading.Thread(
+            target=load_service_logo_assets, args=(self.q,), daemon=True).start())
         self.load_hw()
+        self.log(f"Tanılama günlük dosyası: {LOG_FILE}")
         # ISS bilgisi test butonuna basılmasını beklemeden arka planda alınır.
         self.root.after(350, self._startup_info)
 
@@ -993,7 +1236,7 @@ class App:
         st.configure(
             "Dark.Treeview",
             background=THEME["surface"], fieldbackground=THEME["surface"],
-            foreground=THEME["text"], rowheight=28, borderwidth=0, font=ui_font(9)
+            foreground=THEME["text"], rowheight=ui_px(36), borderwidth=0, font=ui_font(9)
         )
         st.configure(
             "Dark.Treeview.Heading",
@@ -1152,8 +1395,10 @@ class App:
                  bg=THEME["surface"], fg=THEME["muted"], font=ui_font(8)).pack(side="right")
 
         cols = ("Sunucu", "Ortalama (ms)", "En İyi (ms)", "Kayıp", "Kalite")
-        self.t_quick = ttk.Treeview(hi, columns=cols, show="headings", style="Dark.Treeview", height=8)
-        widths = (280, 110, 110, 80, 160)
+        self.t_quick = ttk.Treeview(hi, columns=cols, show="tree headings", style="Dark.Treeview", height=8)
+        self.t_quick.heading("#0", text="")
+        self.t_quick.column("#0", width=ui_px(40), minwidth=ui_px(40), stretch=False)
+        widths = tuple(ui_px(w) for w in (280, 110, 110, 80, 160))
         for c, w in zip(cols, widths):
             self.t_quick.heading(c, text=c)
             self.t_quick.column(c, width=w, anchor="w" if c in ("Sunucu", "Kalite") else "center")
@@ -1226,7 +1471,7 @@ class App:
         ).pack(side="right", padx=(0, 6))
 
         ping_cols = ("Hedef", "Adres", "Mesafe", "Ort (ms)", "Min", "Max", "Kayıp", "Kalite")
-        self.t_ping = self._make_tree(tab_ping, ping_cols, (220, 175, 75, 75, 65, 65, 65, 130))
+        self.t_ping = self._make_tree(tab_ping, ping_cols, (220, 175, 75, 75, 65, 65, 65, 130), logos=True)
         self.t_ping.bind("<Double-1>", lambda _e: self.trace_selected())
 
         # --- Sekme 2: DNS Kıyaslama
@@ -1246,7 +1491,7 @@ class App:
         self.dns_best_lbl.pack(side="right")
 
         dns_cols = ("Sunucu", "Adres", "Ort (ms)", "En İyi (ms)", "Başarısız")
-        self.t_dns = self._make_tree(tab_dns, dns_cols, (200, 160, 110, 110, 100))
+        self.t_dns = self._make_tree(tab_dns, dns_cols, (200, 160, 110, 110, 100), logos=True)
 
         # --- Sekme 3: Hız & Ağ Engelleri
         tab_net = tk.Frame(self.nb, bg=THEME["bg"], padx=2, pady=8)
@@ -1303,8 +1548,12 @@ class App:
 
         log_out, log_card = self._card(tab_sys, pad=12)
         log_out.pack(fill="both", expand=True)
-        tk.Label(log_card, text="İşlem Günlüğü & Yol Analizi Çıktısı", bg=THEME["surface"],
-                 fg=THEME["text"], font=ui_font(10, "bold")).pack(anchor="w", pady=(0, 6))
+        log_head = tk.Frame(log_card, bg=THEME["surface"])
+        log_head.pack(fill="x", pady=(0, 6))
+        tk.Label(log_head, text="İşlem Günlüğü & Yol Analizi Çıktısı", bg=THEME["surface"],
+                 fg=THEME["text"], font=ui_font(10, "bold")).pack(side="left")
+        ttk.Button(log_head, text="Temizlenmiş hata günlüğünü kopyala",
+                   style="Secondary.TButton", command=self.copy_error_log).pack(side="right")
         self.log_box = tk.Text(
             log_card, height=10, wrap="word", state="disabled",
             bg=THEME["bg"], fg=THEME["muted"], insertbackground=THEME["text"],
@@ -1312,15 +1561,19 @@ class App:
         )
         self.log_box.pack(fill="both", expand=True)
 
-    def _make_tree(self, parent, cols, widths):
+    def _make_tree(self, parent, cols, widths, logos=False):
         wrap = tk.Frame(parent, bg=THEME["surface"])
         wrap.pack(fill="both", expand=True)
-        tv = ttk.Treeview(wrap, columns=cols, show="headings", style="Dark.Treeview")
+        tv = ttk.Treeview(wrap, columns=cols, show="tree headings" if logos else "headings",
+                          style="Dark.Treeview")
+        if logos:
+            tv.heading("#0", text="")
+            tv.column("#0", width=ui_px(40), minwidth=ui_px(40), stretch=False)
         sb = ttk.Scrollbar(wrap, orient="vertical", command=tv.yview)
         tv.configure(yscrollcommand=sb.set)
         for c, w in zip(cols, widths):
             tv.heading(c, text=c)
-            tv.column(c, width=w, anchor="w")
+            tv.column(c, width=ui_px(w), anchor="w")
         self._apply_tree_tags(tv)
         tv.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
@@ -1354,6 +1607,9 @@ class App:
             txt = "\n".join(f"{k:<16}{v}" for k, v in rows)
             self.q.put(("hw", txt, conn, wifi))
             self.report.extend(f"HW {k}: {v}" for k, v in rows)
+            for key, value in rows:
+                if key == "Uyarı":
+                    APP_LOGGER.warning("Donanım/ağ bilgisi okunamadı: %s", value)
         threading.Thread(target=work, daemon=True).start()
 
     # --------------------------------------------------- THREAD -> GUI
@@ -1369,10 +1625,28 @@ class App:
                 elif kind == "row":
                     tv, iid, vals, tag = a
                     tags = (tag,) if tag else ()
+                    service_image = self.service_logo_for_row(tv, vals)
                     if tv.exists(iid):
-                        tv.item(iid, values=vals, tags=tags)
+                        kwargs = {"values": vals, "tags": tags}
+                        if service_image:
+                            kwargs["image"] = service_image
+                        tv.item(iid, **kwargs)
                     else:
-                        tv.insert("", "end", iid=iid, values=vals, tags=tags)
+                        tv.insert("", "end", iid=iid, text="", image=service_image or "",
+                                  values=vals, tags=tags)
+                elif kind == "service_logo":
+                    key, aliases, payload = a
+                    try:
+                        photo = tk.PhotoImage(data=base64.b64encode(payload).decode("ascii"))
+                        target = ui_px(32)
+                        factor = max(1, (photo.width() + target - 1) // target)
+                        if factor > 1:
+                            photo = photo.subsample(factor, factor)
+                        self.service_logo_photos[key] = photo
+                        self.service_logo_aliases[key] = aliases
+                        self.refresh_service_logo_rows()
+                    except tk.TclError as exc:
+                        APP_LOGGER.warning("Servis logo PNG gösterilemedi (%s): %s", key, type(exc).__name__)
                 elif kind == "sortrows":
                     tv, order = a
                     for i, iid in enumerate(order):
@@ -1429,6 +1703,35 @@ class App:
     def log(self, msg):
         self.q.put(("log", msg))
         self.report.append(msg)
+        lower = msg.casefold()
+        if (msg.startswith(("HATA:", "Hata:")) or any(word in lower for word in
+                ("hata", "başarısız", "yanıt yok", "alınamadı", "kurulamadı", "atılandı", "engellendi"))):
+            APP_LOGGER.warning("%s", msg)
+        else:
+            APP_LOGGER.info("%s", msg)
+
+    def service_logo_for_row(self, tree, values):
+        if not values:
+            return None
+        name = _norm_isp(values[0])
+        matches = []
+        for key, aliases in self.service_logo_aliases.items():
+            for alias in aliases:
+                needle = _norm_isp(alias)
+                if needle and needle in name and key in self.service_logo_photos:
+                    matches.append((len(needle), self.service_logo_photos[key]))
+        return max(matches, key=lambda item: item[0])[1] if matches else None
+
+    def refresh_service_logo_rows(self):
+        for tree_name in ("t_ping", "t_quick", "t_dns"):
+            tree = getattr(self, tree_name, None)
+            if tree is None:
+                continue
+            for iid in tree.get_children(""):
+                values = tree.item(iid, "values")
+                image = self.service_logo_for_row(tree, values)
+                if image:
+                    tree.item(iid, image=image)
 
     def start(self, job):
         if self.busy:
@@ -1441,6 +1744,7 @@ class App:
             try:
                 job()
             except Exception as e:
+                APP_LOGGER.exception("Test görevi başarısız: %s", getattr(job, "__name__", repr(job)))
                 self.log(f"HATA: {e}")
                 self.q.put(("status", f"Hata oluştu: {e}"))
             else:
@@ -1449,6 +1753,7 @@ class App:
         threading.Thread(target=run, daemon=True).start()
 
     def _startup_info(self):
+        threading.Thread(target=preload_isp_logo_manifest, daemon=True).start()
         threading.Thread(target=self.job_info, daemon=True).start()
 
     # --------------------------------------------------------------- İŞLER
@@ -1751,8 +2056,22 @@ class App:
         self.root.clipboard_append("\n".join(self.report))
         self.status_var.set("Tam rapor panoya kopyalandı.")
 
+    def copy_error_log(self):
+        try:
+            contents = LOG_FILE.read_text(encoding="utf-8")
+            self.root.clipboard_clear()
+            self.root.clipboard_append(contents)
+            self.status_var.set("Kişisel verileri temizlenmiş hata günlüğü panoya kopyalandı.")
+        except OSError as exc:
+            self.status_var.set(f"Hata günlüğü okunamadı: {exc}")
+
 
 if __name__ == "__main__":
+    configure_logging()
     root = tk.Tk()
+    screen = configure_display(root)
+    APP_LOGGER.info("Uygulama başlatılıyor | OS=%s | ekran=%sx%s | ölçek=%.2f",
+                    detect_os()["pretty"], screen[0], screen[1], UI_SCALE)
+    install_exception_logging()
     App(root)
     root.mainloop()

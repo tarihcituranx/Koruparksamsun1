@@ -8,13 +8,17 @@ Uygulama önce `PATH` içindeki resmi Ookla `speedtest` komutunu bulup `--versio
 
 
 
-Cross-platform Tkinter uygulaması: ISS/konum bilgisi, ağ erişim kontrolleri, ping, DNS, Ookla Speedtest ve oyun sunucusu ölçümleri. Python 3.8+ ve tkinter gerekir.
+Cross-platform Tkinter uygulaması: ISS/konum bilgisi, ağ erişim kontrolleri, ping, DNS, Ookla Speedtest ve oyun sunucusu ölçümleri. Pencere ve yazılar ekran çözünürlüğüne göre başlangıçta ölçeklenir. Python 3.8+ ve tkinter gerekir.
 
 ## GitHub veri kaynakları
 
 Uygulama, test hedeflerinin birincil kaynağı olarak `data/ping_targets.json` dosyasını public GitHub Raw adresinden alır. JSON `schema_version: 1` ve `targets` listesi içerir; her hedef `name`, `host`, `lat`, `lon` alanlarını taşır. Adresler ve koordinatlar doğrulanır. İstek başarısız veya JSON geçersizse uygulama içindeki doğrulanmış yedek listeyi kullanır. Listeyi değiştirmek için JSON'u düzenleyip GitHub'a commit etmek yeterlidir.
 
-ISS logosu için `data/logo_manifest.json` ISS isimlerini/aliaslarını `data/logos/*.png` dosyalarına eşler. Uygulama yalnızca eşleşen PNG'yi alır ve Tkinter'da bellekte gösterir; logo dosyasını kullanıcı cihazına kaydetmez. Kodda PAT/API token yoktur.
+ISS logosu `data/logo_manifest.json`; oyun ve DNS logoları `data/service_logo_manifest.json` ile eşleştirilir. Uygulama yalnızca gerekli PNG'leri GitHub Raw'dan belleğe alır, diske kaydetmez. Oyun ve DNS sağlayıcılarının eşleşen ikonları ping/DNS tablolarında gösterilir. Uygulama simgesi `data/ag_testi_icon.png` dosyasından yüklenir. Servis ikonları Simple Icons CC0 kaynağından rasterize edilmiştir; atıf `data/SERVICE_LOGO_ATTRIBUTION.md` içindedir. Kodda PAT/API token yoktur.
+
+Hata ve çalışma günlükleri kalıcı kullanıcı veri dizininde `logs/ag_testi.log` dosyasına yazılır (1 MB x 4 döngü). IP/MAC, e-posta, ISS/konum, SSID, kullanıcı dizini ve token benzeri değerler diske yazılmadan temizlenir. Gelişmiş > Sistem & Günlük bölümündeki düğme temizlenmiş günlüğü panoya kopyalar.
+
+Pencere boyutu, yazı tipi ve tablo ölçüleri etkin ekran çözünürlüğüne göre açılışta ölçeklenir. Wi-Fi satırı SSID, WPA tipi, kanal ve bant bilgisini verir; Linux, VPN arayüzü varsayılan rotada olsa bile NetworkManager `nmcli` veya yedek olarak `iw` ile fiziksel Wi-Fi bağlantısını arar.
 
 ## Ağ kontrollerinin sınırları
 
