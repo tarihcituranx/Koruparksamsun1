@@ -1,4 +1,4 @@
-# Oyun Ağ Testi
+# Ağ Testi
 
 ## Speedtest CLI
 
@@ -8,7 +8,7 @@ Uygulama önce `PATH` içindeki resmi Ookla `speedtest` komutunu bulup `--versio
 
 
 
-Cross-platform Tkinter uygulaması: ISS/konum bilgisi, ağ erişim kontrolleri, ping, DNS ve Ookla Speedtest. Python 3.8+ ve tkinter gerekir.
+Cross-platform Tkinter uygulaması: ISS/konum bilgisi, ağ erişim kontrolleri, ping, DNS, Ookla Speedtest ve oyun sunucusu ölçümleri. Python 3.8+ ve tkinter gerekir.
 
 ## GitHub veri kaynakları
 
