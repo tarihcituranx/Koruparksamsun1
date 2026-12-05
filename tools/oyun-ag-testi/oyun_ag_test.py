@@ -131,10 +131,11 @@ def redact_log_text(text):
     text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[IP]", text)
     text = re.sub(r"\b(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f:.]*\b", "[IPv6]", text)
     text = re.sub(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b", "[MAC]", text)
-    text = re.sub(r"(?i)(🔑|🔓)\s*[^•\n]+(?=\s+•)", r"\1 [SSID gizlendi]", text)
+    text = re.sub(r"(🔑|🔓)\s*([^•|,\n]+?)(?=\s*(?:•|\||$))",
+                  r"\1 [SSID gizlendi]", text)
     text = re.sub(r"(?i)(SSID\s*[:=]\s*)[^,|\n]+", r"\1[SSID gizlendi]", text)
-    text = re.sub(r"(?i)(ISS:\s*)[^|\n]*(\s*\|)", r"\1[GİZLENDİ]\2", text)
-    text = re.sub(r"(?i)(Konum:\s*)[^|\n]*(\s*\|)", r"\1[GİZLENDİ]\2", text)
+    text = re.sub(r"(?i)(ISS:\s*)[^|\n]*?(\|)", r"\1[GİZLENDİ] \2", text)
+    text = re.sub(r"(?i)(Konum:\s*)[^|\n]*?(\|)", r"\1[GİZLENDİ] \2", text)
     text = re.sub(r"(?i)(ISS:\s*)[^|\n]+", r"\1[GİZLENDİ]", text)
     text = re.sub(r"(?i)(Konum:\s*)[^|\n]+", r"\1[GİZLENDİ]", text)
     text = re.sub(r"(?i)(password|passwd|token|api[_ -]?key|şifre|parola)\s*[:=]\s*[^\s,;]+",
@@ -1704,8 +1705,8 @@ class App:
         self.q.put(("log", msg))
         self.report.append(msg)
         lower = msg.casefold()
-        if (msg.startswith(("HATA:", "Hata:")) or any(word in lower for word in
-                ("hata", "başarısız", "yanıt yok", "alınamadı", "kurulamadı", "atılandı", "engellendi"))):
+        if (msg.startswith(("HATA:", "Hata:")) or "✖" in msg or "⚠" in msg or any(word in lower for word in
+                ("hata", "başarısız", "yanıt yok", "alınamadı", "kurulamadı", "atlandı", "engellendi"))):
             APP_LOGGER.warning("%s", msg)
         else:
             APP_LOGGER.info("%s", msg)
@@ -1833,6 +1834,7 @@ class App:
             else:
                 tag = "bad"
                 vals = (n, h, ds, "yanıt yok", "-", "-", "%100", err or "ICMP ve TCP yanıtsız")
+                APP_LOGGER.warning("Ping yanıtı yok: %s | %s", n, err or "ICMP ve TCP yanıtsız")
             self.q.put(("row", self.t_ping, h, vals, tag))
             self.report.append("PING " + " | ".join(map(str, vals)))
 
@@ -1907,6 +1909,7 @@ class App:
             else:
                 tag = "bad"
                 vals = (n, ip, "yanıt yok", "-", f"{len(res)}/{len(res)}")
+                APP_LOGGER.warning("DNS testi başarısız: %s", n)
             self.q.put(("row", self.t_dns, ip + n, vals, tag))
             self.report.append("DNS " + " | ".join(vals))
         if best_dns:
