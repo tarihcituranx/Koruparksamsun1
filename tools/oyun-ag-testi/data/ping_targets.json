@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "targets": [
+    {
+      "name": "DNS - Cloudflare",
+      "host": "one.one.one.one",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "DNS - Google",
+      "host": "dns.google",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "DNS - AdGuard",
+      "host": "unfiltered.adguard-dns.com",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "DNS - NextDNS",
+      "host": "dns1.nextdns.io",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "FIFA - İstanbul",
+      "host": "83.119.128.86",
+      "lat": 41.01,
+      "lon": 28.98
+    },
+    {
+      "name": "FACEIT - İstanbul",
+      "host": "5.188.190.149",
+      "lat": 41.01,
+      "lon": 28.98
+    },
+    {
+      "name": "Riot - İstanbul",
+      "host": "104.160.143.212",
+      "lat": 41.01,
+      "lon": 28.98
+    },
+    {
+      "name": "Valve - Frankfurt",
+      "host": "155.133.226.72",
+      "lat": 50.11,
+      "lon": 8.68
+    },
+    {
+      "name": "Valve - Viyana",
+      "host": "146.66.155.70",
+      "lat": 48.21,
+      "lon": 16.37
+    },
+    {
+      "name": "eFootball - Frankfurt",
+      "host": "34.159.137.177",
+      "lat": 50.11,
+      "lon": 8.68
+    },
+    {
+      "name": "Fortnite - Genel",
+      "host": "3.66.90.29",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "Euro Truck Simulator 2 (TMP)",
+      "host": "51.210.228.169",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "PUBG Mobile",
+      "host": "162.62.70.178",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "PUBG PC",
+      "host": "51.10.9.124",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "Valorant - Oyun içi (Riot Direct)",
+      "host": "162.249.79.1",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "Valorant - Sesli sohbet (Vivox)",
+      "host": "74.201.103.25",
+      "lat": null,
+      "lon": null
+    },
+    {
+      "name": "Epic - Birleşik Krallık",
+      "host": "ping-gb.ds.on.epicgames.com",
+      "lat": 51.51,
+      "lon": -0.13
+    },
+    {
+      "name": "Epic - Fransa",
+      "host": "ping-fr.ds.on.epicgames.com",
+      "lat": 48.86,
+      "lon": 2.35
+    },
+    {
+      "name": "Epic - Almanya",
+      "host": "ping-de.ds.on.epicgames.com",
+      "lat": 50.11,
+      "lon": 8.68
+    },
+    {
+      "name": "Epic - İsrail",
+      "host": "ping-il.ds.on.epicgames.com",
+      "lat": 32.08,
+      "lon": 34.78
+    },
+    {
+      "name": "Epic - Bahreyn",
+      "host": "ping-bah.ds.on.epicgames.com",
+      "lat": 26.23,
+      "lon": 50.59
+    },
+    {
+      "name": "Epic - Mumbai",
+      "host": "ping-mum.ds.on.epicgames.com",
+      "lat": 19.08,
+      "lon": 72.88
+    },
+    {
+      "name": "Epic - Virginia",
+      "host": "ping-va.ds.on.epicgames.com",
+      "lat": 39.04,
+      "lon": -77.49
+    },
+    {
+      "name": "Epic - Ohio",
+      "host": "ping-oh.ds.on.epicgames.com",
+      "lat": 39.96,
+      "lon": -83.0
+    },
+    {
+      "name": "Epic - Iowa",
+      "host": "ping-ia.ds.on.epicgames.com",
+      "lat": 41.26,
+      "lon": -95.86
+    },
+    {
+      "name": "Epic - Teksas",
+      "host": "ping-tx.ds.on.epicgames.com",
+      "lat": 32.78,
+      "lon": -96.8
+    },
+    {
+      "name": "Epic - Meksika",
+      "host": "ping-mx.ds.on.epicgames.com",
+      "lat": 20.59,
+      "lon": -100.39
+    },
+    {
+      "name": "Epic - Oregon",
+      "host": "ping-or.ds.on.epicgames.com",
+      "lat": 45.6,
+      "lon": -121.18
+    },
+    {
+      "name": "Epic - Kuzey Kaliforniya",
+      "host": "ping-ncal.ds.on.epicgames.com",
+      "lat": 37.39,
+      "lon": -122.08
+    },
+    {
+      "name": "Epic - São Paulo",
+      "host": "ping-sao.ds.on.epicgames.com",
+      "lat": -23.55,
+      "lon": -46.63
+    },
+    {
+      "name": "Epic - Tokyo",
+      "host": "ping-tok.ds.on.epicgames.com",
+      "lat": 35.68,
+      "lon": 139.69
+    },
+    {
+      "name": "Epic - Sidney",
+      "host": "ping-syd.ds.on.epicgames.com",
+      "lat": -33.87,
+      "lon": 151.21
+    }
+  ]
+}

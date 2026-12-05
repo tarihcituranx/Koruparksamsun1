@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "match_strategy": "lowercase ISP name substring; remove spaces, punctuation, and Turkish diacritics before matching",
+  "logos": [
+    {
+      "id": "turk_telekom",
+      "file": "logos/TurkTelekom.png",
+      "aliases": [
+        "turk telekom",
+        "turktelekom",
+        "ttnet",
+        "as9121"
+      ],
+      "infrastructure": "own_fixed_and_mobile"
+    },
+    {
+      "id": "turkcell_superonline",
+      "file": "logos/Superonline.png",
+      "aliases": [
+        "superonline",
+        "turkcell superonline",
+        "as34984"
+      ],
+      "infrastructure": "own_fiber_where_covered"
+    },
+    {
+      "id": "turksat_kablo",
+      "file": "logos/TurksatKablo.png",
+      "aliases": [
+        "turksat",
+        "turksat kablo",
+        "kablonet",
+        "uydunet"
+      ],
+      "infrastructure": "own_cable_where_covered"
+    },
+    {
+      "id": "vodafone",
+      "file": "logos/Vodafone.png",
+      "aliases": [
+        "vodafone",
+        "vodafone net",
+        "as15897"
+      ],
+      "infrastructure": "own_mobile_mixed_fixed"
+    },
+    {
+      "id": "turknet",
+      "file": "logos/TurkNet.png",
+      "aliases": [
+        "turknet",
+        "turk net"
+      ],
+      "infrastructure": "own_gigafiber_where_covered_otherwise_wholesale"
+    },
+    {
+      "id": "turkcell",
+      "file": "logos/Turkcell.png",
+      "aliases": [
+        "turkcell",
+        "as16135"
+      ],
+      "infrastructure": "own_mobile"
+    },
+    {
+      "id": "gibirnet",
+      "file": "logos/GIBIRNet.png",
+      "aliases": [
+        "gibirnet",
+        "gibir net"
+      ],
+      "infrastructure": "infrastructure_license_address_dependent"
+    },
+    {
+      "id": "dsmart",
+      "file": "logos/DSmart.png",
+      "aliases": [
+        "d-smart",
+        "dsmart",
+        "andromeda tv"
+      ],
+      "infrastructure": "mostly_wholesale_fixed_access"
+    },
+    {
+      "id": "millenicom",
+      "file": "logos/Millenicom.png",
+      "aliases": [
+        "millenicom",
+        "milleni"
+      ],
+      "infrastructure": "mostly_wholesale_fixed_access"
+    },
+    {
+      "id": "netspeed",
+      "file": "logos/Netspeed.png",
+      "aliases": [
+        "netspeed"
+      ],
+      "infrastructure": "mostly_wholesale_fixed_access"
+    }
+  ]
+}

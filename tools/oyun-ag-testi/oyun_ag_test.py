@@ -8,6 +8,7 @@ Oyun Ağ Testi - Windows / macOS / Linux / FreeBSD
 Sadece Python 3.8+ ve tkinter gerekir (ek paket yok).
 """
 import os, sys, platform, shutil, subprocess, socket, struct, random, time
+import base64, unicodedata
 import json, re, threading, queue, tarfile, zipfile, stat, urllib.request
 import http.client, ssl, ipaddress
 from pathlib import Path
@@ -20,7 +21,7 @@ from tkinter import ttk, messagebox
 # enlem=None -> konum belirsiz / anycast: akıllı filtre bunları ASLA atlamaz
 IST = (41.01, 28.98)
 FRA = (50.11, 8.68)
-PING_TARGETS = [
+DEFAULT_PING_TARGETS = [
     # --- DNS / ağ servisleri (anycast)
     ("DNS - Cloudflare", "one.one.one.one", None, None),
     ("DNS - Google", "dns.google", None, None),
@@ -71,6 +72,10 @@ DNS_SERVERS = [
     ("AdGuard", "94.140.14.14"),
 ]
 DNS_TEST_DOMAINS = ["epicgames.com", "riotgames.com", "speedtest.net"]
+
+PING_DATA_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/ping_targets.json"
+LOGO_MANIFEST_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data/logo_manifest.json"
+LOGO_DATA_BASE_URL = "https://raw.githubusercontent.com/tarihcituranx/Koruparksamsun1/main/tools/oyun-ag-testi/data"
 
 ST_VERSION = "1.2.0"
 ST_BASE = "https://install.speedtest.net/app/cli/"
@@ -150,6 +155,91 @@ def http_get(url, timeout=10):
     req = urllib.request.Request(url, headers={"User-Agent": "oyun-ag-testi/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def _valid_ping_host(host):
+    if not host or host.startswith("-") or len(host) > 253:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return bool(re.fullmatch(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", host))
+
+
+def load_ping_targets():
+    """GitHub list is primary; validated built-in list is used if offline/invalid."""
+    try:
+        raw = http_get(PING_DATA_URL, timeout=8)
+        if len(raw) > 128 * 1024:
+            raise ValueError("sunucu listesi 128 KB sınırını aşıyor")
+        obj = json.loads(raw.decode("utf-8"))
+        entries = obj.get("targets") if obj.get("schema_version") == 1 else None
+        if not isinstance(entries, list) or not entries or len(entries) > 100:
+            raise ValueError("sunucu listesi biçimi geçersiz")
+        parsed, seen = [], set()
+        for item in entries:
+            if not isinstance(item, dict):
+                raise ValueError("hedef kaydı nesne değil")
+            name, host = item.get("name"), item.get("host")
+            if not isinstance(name, str) or not name.strip() or len(name) > 100:
+                raise ValueError("hedef adı geçersiz")
+            if not isinstance(host, str) or not _valid_ping_host(host):
+                raise ValueError(f"hedef adresi geçersiz: {host}")
+            if host in seen:
+                raise ValueError(f"yinelenen hedef: {host}")
+            seen.add(host)
+            lat, lon = item.get("lat"), item.get("lon")
+            if (lat is None) != (lon is None):
+                raise ValueError(f"koordinat çifti eksik: {host}")
+            if lat is not None:
+                if isinstance(lat, bool) or isinstance(lon, bool):
+                    raise ValueError(f"koordinat geçersiz: {host}")
+                lat, lon = float(lat), float(lon)
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    raise ValueError(f"koordinat aralık dışı: {host}")
+            parsed.append((name.strip(), host, lat, lon))
+        return parsed, "GitHub", None
+    except Exception as e:
+        return list(DEFAULT_PING_TARGETS), "yerleşik yedek", f"GitHub listesi alınamadı: {type(e).__name__}: {e}"
+
+
+def _norm_isp(value):
+    value = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "", value.lower())
+
+
+_LOGO_MANIFEST_CACHE = None
+_LOGO_MANIFEST_CACHE_AT = 0.0
+
+
+def fetch_isp_logo(isp):
+    """Download only the matched PNG and keep it in memory; never write logo files locally."""
+    global _LOGO_MANIFEST_CACHE, _LOGO_MANIFEST_CACHE_AT
+    now = time.monotonic()
+    if _LOGO_MANIFEST_CACHE is None or now - _LOGO_MANIFEST_CACHE_AT > 3600:
+        raw = http_get(LOGO_MANIFEST_URL, timeout=8)
+        if len(raw) > 128 * 1024:
+            raise ValueError("logo manifesti 128 KB sınırını aşıyor")
+        _LOGO_MANIFEST_CACHE = json.loads(raw.decode("utf-8"))
+        _LOGO_MANIFEST_CACHE_AT = now
+    needle = _norm_isp(isp)
+    matches = []
+    for entry in _LOGO_MANIFEST_CACHE.get("logos", []):
+        for alias in entry.get("aliases", []):
+            key = _norm_isp(alias)
+            if key and key in needle:
+                matches.append((len(key), entry))
+    if not matches:
+        return None, "ISS için eşleşen logo yok."
+    entry = max(matches, key=lambda x: x[0])[1]
+    rel = entry.get("file", "")
+    if not isinstance(rel, str) or rel.startswith("/") or ".." in rel.split("/"):
+        raise ValueError("logo manifestinde geçersiz dosya yolu")
+    payload = http_get(LOGO_DATA_BASE_URL + "/" + rel, timeout=8)
+    if len(payload) > 512 * 1024 or not payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("logo geçerli PNG değil veya 512 KB sınırını aşıyor")
+    return payload, None
 
 
 def get_isp():
@@ -562,8 +652,13 @@ class App:
         # --- Ana menü: donanım kartı + test butonları + günlük
         hw = ttk.LabelFrame(self.t_info, text=" Bu bilgisayar ", padding=6)
         hw.pack(fill="x")
-        self.hw_box = tk.Text(hw, height=9, wrap="word", state="disabled")
-        self.hw_box.pack(fill="x")
+        hw_content = ttk.Frame(hw)
+        hw_content.pack(fill="x")
+        self.hw_box = tk.Text(hw_content, height=9, wrap="word", state="disabled")
+        self.hw_box.pack(side="left", fill="x", expand=True)
+        self.logo_label = ttk.Label(hw_content)
+        self.logo_label.pack(side="right", padx=10, anchor="n")
+        self.logo_photo = None
         self._set_text(self.hw_box, "Donanım bilgisi toplanıyor...")
 
         menu = ttk.LabelFrame(self.t_info, text=" Testler ", padding=6)
@@ -647,6 +742,16 @@ class App:
                             a[0].move(iid, "", i)
                 elif kind == "hw":
                     self._set_text(self.hw_box, a[0])
+                elif kind == "logo":
+                    try:
+                        photo = tk.PhotoImage(data=base64.b64encode(a[0]).decode("ascii"))
+                        factor = max(1, (photo.width() + 199) // 200)
+                        if factor > 1:
+                            photo = photo.subsample(factor, factor)
+                        self.logo_photo = photo
+                        self.logo_label.configure(image=photo)
+                    except tk.TclError as e:
+                        self.log(f"ISS logosu gösterilemedi: {e}")
                 elif kind == "clear":
                     a[0].delete(*a[0].get_children())
                 elif kind == "status":
@@ -685,6 +790,15 @@ class App:
             if i.get("lat") is not None and i.get("lon") is not None:
                 self.me = (i["lat"], i["lon"])
             self.log(f"Genel IP: {i['ip']} | ISS: {i['isp']} | Konum: {i['loc']}")
+            try:
+                logo, err = fetch_isp_logo(i.get("isp", ""))
+                if logo:
+                    self.q.put(("logo", logo))
+                    self.log("ISS logosu GitHub'dan alındı; dosyaya kaydedilmeden bellekte gösteriliyor.")
+                elif err:
+                    self.log(err)
+            except Exception as e:
+                self.log(f"ISS logosu alınamadı: {type(e).__name__}: {e}")
         else:
             self.log("ISS bilgisi alınamadı (internet yok olabilir).")
         sd = get_system_dns()
@@ -698,8 +812,12 @@ class App:
             smart, limit = True, SMART_LIMIT_KM
         if smart and self.me is None:
             self.job_info()          # konumu öğren
+        targets, source, list_error = load_ping_targets()
+        self.log(f"Ping hedef listesi: {len(targets)} hedef ({source}).")
+        if list_error:
+            self.log(list_error)
         todo, skipped = [], 0
-        for n, h, la, lo in PING_TARGETS:
+        for n, h, la, lo in targets:
             d = haversine(self.me[0], self.me[1], la, lo) if (self.me and la is not None) else None
             ds = f"{d:.0f} km" if d is not None else "?"
             if smart and d is not None and d > limit:
