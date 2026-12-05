@@ -38,3 +38,5 @@ Linux'ta tkinter yoksa `python3-tk` paketi gerekir. Hız testi gerekirse resmi O
 ## Test kaydı
 
 2026-12-05: Linux Mint 22.3'te GUI ve tam akış çalıştırıldı. 32 hedef GitHub Raw'dan yüklendi; ISS logosu eşleşip GUI'de bellekte gösterildi. Ağ engel kontrolleri, DNS ve Ookla Speedtest tamamlandı. Tam yerel test raporu geliştirme makinesinde tutulur, genel IP maskelidir ve depoya eklenmemiştir.
+
+2026-12-05 son güncelleme doğrulaması: Python derleme kontrolü geçti. Linux Mint 22.3'te aktif Wi-Fi `nmcli` ile okundu; VPN rotası senaryosu için `iw` yedeği eklendi. 16 oyun/DNS ikonu GitHub Raw'dan belleğe yüklendi ve tablo hücresinde gösterildi. ISS logosu eşleme manifesti önceden paralel yüklenerek canlı kontrolde logo yaklaşık 1 saniyede geldi. 1920×1080 ekranda ölçek 1.50 olarak hesaplandı. Gizlenmiş arayüz duman testinde log dosyasında IP, SSID ve kullanıcı dizini sızıntısı bulunmadı.
