@@ -117,7 +117,8 @@ THEME = {
     "surface_alt": "#263449",
     "border": "#334155",
     "text": "#f1f5f9",
-    "muted": "#94a3b8",
+    # Yardımcı metinler koyu panellerde soluk kalmasın; WCAG kontrastını yükselt.
+    "muted": "#cbd5e1",
     "accent": "#3b82f6",
     "accent_hover": "#2563eb",
     "accent_soft": "#1d4ed8",
