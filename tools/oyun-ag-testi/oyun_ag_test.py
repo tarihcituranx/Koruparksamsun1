@@ -916,7 +916,12 @@ class App:
         # Sağ: ISS bilgisi + logo
         right = tk.Frame(hdr, bg=THEME["surface"])
         right.pack(side="right", fill="y")
-        self.logo_label = tk.Label(right, bg=THEME["surface"])
+        # ISP PNG'leri çoğunlukla şeffaf; açık zemin koyu header'da logoyu görünür kılar.
+        self.logo_label = tk.Label(
+            right, bg="#ffffff", padx=8, pady=4,
+            relief="solid", bd=1, highlightthickness=1,
+            highlightbackground="#cbd5e1", highlightcolor="#cbd5e1"
+        )
         self.logo_label.pack(side="right", padx=(10, 0))
         isp_box = tk.Frame(right, bg=THEME["surface"])
         isp_box.pack(side="right")
