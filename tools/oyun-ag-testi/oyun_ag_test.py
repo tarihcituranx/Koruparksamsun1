@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Oyun Ağ Testi - Windows / macOS / Linux / FreeBSD
+Ağ Testi - Windows / macOS / Linux / FreeBSD
   * İşletim sistemini tespit eder
   * Ookla Speedtest CLI (resmi) kurar (portable, yönetici yetkisi gerekmez)
   * Temel (son kullanıcı) ve Gelişmiş test modlarıyla modern koyu arayüz
@@ -271,6 +271,48 @@ def short_isp_name(value):
     return str(value).strip()
 
 
+TR_CITY_NAMES = {
+    "adana": "Adana", "adiyaman": "Adıyaman", "afyon": "Afyonkarahisar",
+    "afyonkarahisar": "Afyonkarahisar", "agri": "Ağrı", "aksaray": "Aksaray",
+    "amasya": "Amasya", "ankara": "Ankara", "antalya": "Antalya",
+    "ardahan": "Ardahan", "artvin": "Artvin", "aydin": "Aydın",
+    "balikesir": "Balıkesir", "bartin": "Bartın", "batman": "Batman",
+    "bayburt": "Bayburt", "bilecik": "Bilecik",
+    "bingol": "Bingöl", "bitlis": "Bitlis", "bolu": "Bolu",
+    "burdur": "Burdur", "bursa": "Bursa", "canakkale": "Çanakkale",
+    "cankiri": "Çankırı", "corum": "Çorum", "denizli": "Denizli",
+    "diyarbakir": "Diyarbakır", "duzce": "Düzce", "edirne": "Edirne",
+    "elazig": "Elazığ", "erzincan": "Erzincan", "erzurum": "Erzurum",
+    "eskisehir": "Eskişehir", "gaziantep": "Gaziantep", "giresun": "Giresun",
+    "gumushane": "Gümüşhane", "hakkari": "Hakkâri", "hatay": "Hatay",
+    "igdir": "Iğdır", "isparta": "Isparta", "istanbul": "İstanbul",
+    "izmir": "İzmir", "kahramanmaras": "Kahramanmaraş", "karabuk": "Karabük",
+    "karaman": "Karaman", "kars": "Kars", "kastamonu": "Kastamonu",
+    "kayseri": "Kayseri", "kilis": "Kilis", "kirikkale": "Kırıkkale",
+    "kirklareli": "Kırklareli", "kirsehir": "Kırşehir", "kocaeli": "Kocaeli",
+    "konya": "Konya", "kutahya": "Kütahya", "malatya": "Malatya",
+    "manisa": "Manisa", "mardin": "Mardin", "mersin": "Mersin",
+    "icel": "Mersin", "mugla": "Muğla", "mus": "Muş",
+    "nevsehir": "Nevşehir", "nigde": "Niğde", "ordu": "Ordu",
+    "osmaniye": "Osmaniye", "rize": "Rize", "sakarya": "Sakarya",
+    "samsun": "Samsun", "sanliurfa": "Şanlıurfa", "urfa": "Şanlıurfa",
+    "siirt": "Siirt", "sinop": "Sinop", "sirnak": "Şırnak", "sivas": "Sivas",
+    "tekirdag": "Tekirdağ", "tokat": "Tokat", "trabzon": "Trabzon",
+    "tunceli": "Tunceli", "usak": "Uşak", "van": "Van", "yalova": "Yalova",
+    "yozgat": "Yozgat", "zonguldak": "Zonguldak",
+}
+
+
+def format_location(city, country):
+    """Display Turkish cities and country names in Turkish when location is in TR."""
+    city = str(city or "?").strip()
+    country = str(country or "?").strip()
+    if _norm_isp(country) in {"tr", "turkey", "turkiye"}:
+        city = TR_CITY_NAMES.get(_norm_isp(city), city)
+        country = "Türkiye"
+    return f"{city}, {country}"
+
+
 _LOGO_MANIFEST_CACHE = None
 _LOGO_MANIFEST_CACHE_AT = 0.0
 
@@ -310,14 +352,14 @@ def get_isp():
         j = json.loads(http_get("https://ipinfo.io/json"))
         la, lo = (j.get("loc") or ",").split(",")
         return {"ip": j.get("ip", "?"), "isp": j.get("org", "?"),
-                "loc": f'{j.get("city", "?")}, {j.get("country", "?")}',
+                "loc": format_location(j.get("city"), j.get("country")),
                 "lat": float(la) if la else None, "lon": float(lo) if lo else None}
     except Exception:
         pass
     try:
         j = json.loads(http_get("http://ip-api.com/json/?fields=query,isp,as,city,country,lat,lon"))
         return {"ip": j.get("query", "?"), "isp": f'{j.get("as", "")} {j.get("isp", "")}'.strip(),
-                "loc": f'{j.get("city", "?")}, {j.get("country", "?")}',
+                "loc": format_location(j.get("city"), j.get("country")),
                 "lat": j.get("lat"), "lon": j.get("lon")}
     except Exception:
         return None
@@ -747,7 +789,7 @@ class App:
             "loc": "",
         }
 
-        root.title("Oyun Ağ Testi")
+        root.title("Ağ Testi")
         root.geometry("1020x720")
         root.minsize(860, 620)
         root.configure(bg=THEME["bg"])
@@ -906,7 +948,7 @@ class App:
         # Sol: Başlık + sistem/bağlantı özeti
         left = tk.Frame(hdr, bg=THEME["surface"])
         left.pack(side="left", fill="y")
-        tk.Label(left, text="Oyun Ağ Testi", bg=THEME["surface"], fg=THEME["text"],
+        tk.Label(left, text="Ağ Testi", bg=THEME["surface"], fg=THEME["text"],
                  font=ui_font(15, "bold")).pack(anchor="w")
         self.env_badge = tk.Label(
             left, text=f"{self.os['pretty']} • Donanım taranıyor...",
@@ -1595,7 +1637,7 @@ class App:
         spd = f"{d['download']:.1f} / {d['upload']:.1f} Mbps" if d["download"] is not None else "-"
         jit = f"{d['jitter']:.1f} ms / %{d['loss']}" if d["jitter"] is not None else "-"
         lines = [
-            f"Oyun Ağ Testi Özeti ({self.os['pretty']})",
+            f"Ağ Testi Özeti ({self.os['pretty']})",
             f"ISS: {d['isp'] or '-'} ({d['loc'] or '-'})",
             f"En İyi Oyun Pingi: {bp}",
             f"İndirme / Yükleme: {spd}",
